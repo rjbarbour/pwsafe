@@ -1,11 +1,11 @@
 ---
 id: PWS-09
 title: Triage the two open CodeQL alerts with a security severity
-status: In Progress
+status: Review
 assignee:
   - '@dennis-ritchie'
 created_date: '2026-10-08 12:50'
-updated_date: '2026-10-08 13:12'
+updated_date: '2026-10-12 09:16'
 labels:
   - quality
 dependencies: []
@@ -41,6 +41,8 @@ Triage by Dennis Ritchie, reviewed by Barbara Liskov, against codex/PWS-02-dicew
 - Alert #1: no defect reachable from current callers. Comes from existing upstream code; the PR #2 diff from 3996b15 to db9dab1 does not change the file it is in. To be dismissed in CodeQL as Won't fix, reason "upstream code, not reachable from current callers, out of scope for this fork", once Robert Barbour agrees.
 
 Both alerts are in existing upstream code that PR #2 doesn't change. Review found no defect reachable from current callers. No file under src/ changed.
+
+2026-10-12 (Fred Brooks, board sync): moved In Progress → Review. Dennis Ritchie's triage verdicts (alerts #1 and #2) are in the task notes; both alerts remain open on GitHub pending Robert Barbour's agreement to dismiss (AC 3). No src/ change; no PR. Matches the board pattern used for PWS-22 (evidence in, awaiting Robert).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
