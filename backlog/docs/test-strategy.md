@@ -17,7 +17,7 @@ This is the fork's test policy for implementers, reviewers and QA. New code unde
 
 ```mermaid
 flowchart TB
-  mac["Robert's Mac run<br/>manual UAT on the dmg"]
+  mac["Mac acceptance run<br/>hosted macOS runner"]
   gui["GUI checks<br/>Linux/GTK AT-SPI harness (secondary)"]
   integ["Light integration tests<br/>inside coretest"]
   unit["coretest unit tests<br/>GoogleTest in src/test"]
@@ -29,7 +29,7 @@ flowchart TB
 | Unit (coretest) | Pure logic, policies, prefs behaviour, fail-closed paths, parameter and boundary cases | `coretest` (GoogleTest under `src/test`), via `ctest -R Coretests` or the `coretest` binary | Linux (CMake in `cmake-build.yml`; coverage in fork-only `fork-quality.yml`); Windows (MSVC CMake in `cmake-build.yml`); macOS (`macos-latest.yml`, `macos-cmake-latest.yml`) |
 | Light integration | Wiring across a small number of already-tested units (see §7) | Same `coretest` run as unit tests | Same as unit |
 | GUI checks | Dialog behaviour and dialog→core wiring, traced to a task's acceptance criteria | Secondary Linux QA harness, currently at `/workspace/qa-dialog-check` (**off-repo**, RAID R-12), to move to fork-only `tools/qa/` (AT-SPI / pyatspi under Xvfb; fresh scratch home per run so `pwsafe.cfg` starts at first run). Proposed Mac UI tests depend on the spike in §8 | Linux/GTK; macOS if the spike succeeds |
-| Robert's Mac run | User-visible UI and platform-native behaviour before merge | Robert Barbour, from the `PasswordSafe-macOS*.dmg` in the artefact named `PasswordSafe-macOS.<sha>` uploaded by `macos-latest.yml` | macOS only |
+| Mac acceptance run | User-visible UI and platform-native behaviour before merge | Fork-only workflow on a GitHub-hosted macOS runner, evidence attached to the pull request (§8) | macOS only |
 
 ### Tests and CI today
 
@@ -46,7 +46,7 @@ Workflow files were checked at fork master `7003b676e`.
 
 PR #2 edits Visual Studio, CodeBlocks and Makefile build files that no CI job builds (§11). Neither macOS workflow measures coverage today.
 
-Most new behaviour is proved at the bottom. GUI checks confirm the dialogs wire to that behaviour. The Mac run covers what Linux cannot see.
+Most new behaviour is proved at the bottom. GUI checks confirm the dialogs wire to that behaviour. The Mac acceptance run covers what Linux cannot see.
 
 ## 2. New-code coverage bar
 
@@ -131,7 +131,7 @@ New decision logic is defined in a measured `.c` or `.cpp` file; new headers car
 
 **Disallowed:** the dialog itself branching on the switch and the policy to decide whether to make a passphrase, or clamping the word count in the dialog. The same rule applies in `src/os/mac`: no decision logic that belongs in core.
 
-GUI checks and Robert's Mac run exercise the wiring; they do not substitute for coretest coverage of the decision.
+GUI checks and the Mac acceptance run exercise the wiring; they do not substitute for coretest coverage of the decision.
 
 ## 7. Light integration tests
 
@@ -145,22 +145,24 @@ Interfaces that qualify in this codebase (all inside coretest):
 
 coretest does not build the dialogs, so dialog→core wiring is checked at the **GUI-checks** level (§1, §8), not here.
 
-## 8. Automated UAT and Robert's Mac run
+## 8. Automated UAT and the Mac acceptance run
 
 **Mac UI automation spike.** Run a time-boxed spike of about one day, after the macOS CI queue fix (§9). Compare XCUITest with accessibility scripting through osascript or Python. GitHub macOS runner images pre-grant accessibility (TCC) access to bash and osascript, and XCUITest's `XCUIApplication(bundleIdentifier:)` can drive any `.app`. The spike covers the platform-native behaviours listed below and records stability, because wxWidgets' own Mac CI skips its SpinCtrl and TextCtrl tests, which suggests those tests can be flaky.
 
-If the spike succeeds, Mac UI tests run **nightly when master has changed** and **before any upstream submission**, never on every pull request. Robert Barbour's manual Mac run remains the acceptance check until then.
+If the spike succeeds, Mac UI tests run **nightly when master has changed** and **before any upstream submission**, never on every pull request. Until then, the per-task Mac acceptance run below is the acceptance check.
 
 **Automated UAT** for this fork means the Linux/GTK GUI checks, which are now **secondary**. They currently live **off-repo** under `/workspace/qa-dialog-check` (RAID R-12) and will move into fork-only `tools/qa/`, so the harness can be reviewed. It will not be part of an upstream pull request. The checks are driven with AT-SPI (pyatspi) under Xvfb on their own display and D-Bus session, and use a **fresh scratch home per run** (`mktemp -d`, with matching XDG paths). `pwsafe.cfg` is absent at the start of the run. The task notes record the scratch path used. QA runs them per task; each check is traced to that task's acceptance criteria (including dialog→core wiring). Screenshots may be taken for layout. The harness does not modify the git tree.
 
-**Robert Barbour's Mac run** is required for any user-visible UI change before he decides on the merge, and specifically for platform-native behaviour:
+**Mac acceptance run.** On 1 January 2027 Fred Brooks ruled that Robert Barbour's local Mac run is dropped. Checks that need macOS are evidenced on a **GitHub-hosted macOS runner**, in a fork-only workflow guarded by `github.repository == 'rjbarbour/pwsafe'`, with the evidence attached to the pull request. PWS-25 is the spike that proves this works; Robert's own Mac is the last resort, not the plan. The run is required for any user-visible UI change before the merge decision, and specifically for platform-native behaviour:
 
-- native spin-control events (typed value without arrows)
-- macOS location of `pwsafe.cfg` (the run names the file it checked)
-- clipboard clearing on minimise
-- a cheap screenshot for layout
+- native spin-control events (typed value without arrows, key by key, with the bits line asserted at OK)
+- macOS location of `pwsafe.cfg` (the run asserts the file it checked)
+- clipboard contents and clearing on minimise and timeout (compared by hash; contents never logged)
+- a screenshot for layout and icons
 
-It is run from the `PasswordSafe-macOS*.dmg` in the GitHub Actions artefact named `PasswordSafe-macOS.<sha>` uploaded by `.github/workflows/macos-latest.yml` (not the `passwordsafe-*.dmg` from `macos-cmake-latest.yml`). On pull requests, the artefact name uses the merge-commit sha (`github.sha`), not the pull request head sha; use the workflow run for the pull request to match the artefact to its head commit. Artefacts expire after 90 days. The result is recorded in the task notes with date, build/commit, what was checked, and the result.
+Evidence is an asserted result in the run log for each check, plus screenshots; a screenshot alone is not evidence. Each run uses a fresh HOME or an empty preferences domain and a throwaway safe made inside the job. No generated passphrase or clipboard contents appear in logs or artefacts, and the password field stays masked in screenshots, because artefacts on this repository are public. No `*.psafe3` file is committed.
+
+If GUI driving does not work on the hosted runner, the fallback (PWS-02 AC 8) is a unit test of the parse and commit path run on the Mac runner plus screenshots, with the gap between real keystrokes and that test recorded as residual risk. Subjective look and feel is recorded as residual risk at the Done check. QA records the run URL, commit, checks and result in the task notes.
 
 ## 9. macOS-only code coverage
 
@@ -172,11 +174,11 @@ The following covers behaviour with no automated macOS coverage today. Likelihoo
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Behaviour differences in GUI wiring: the Mac GUI differs from the Linux build used by the AT-SPI harness | Medium | High | Keep decision logic in measured code (§6); Robert's manual Mac run; Mac UI automation spike, then Mac UI tests nightly when master changes and before any upstream submission (§8) |
+| Behaviour differences in GUI wiring: the Mac GUI differs from the Linux build used by the AT-SPI harness | Medium | High | Keep decision logic in measured code (§6); the Mac acceptance run; Mac UI automation spike, then Mac UI tests nightly when master changes and before any upstream submission (§8) |
 | macOS-only code in `src/os/mac`: compiled and executed on Mac CI, but its coverage is unknown | Medium | Medium | Merge line and branch coverage from a fork-only Mac coverage workflow into the Linux report; keep decision logic out of `src/os/mac`; hand review by both code reviewers |
-| Toolkit event differences, such as the wx 3.2 generic SpinCtrl seen in PWS-02 | High | Medium | Robert's manual Mac run checks native spin-control events, including a typed value without arrows; include these events in the Mac UI spike and check for flaky results |
-| Config location: `pwsafe.cfg` may be written somewhere other than expected on macOS | Medium | Medium | Robert's Mac run names the file it checked; include the config location in the Mac UI spike |
-| Clipboard: clipboard clearing on minimise is platform-native and not checked automatically on macOS | Medium | High | Robert's Mac run checks clipboard clearing on minimise; include it in the Mac UI spike |
+| Toolkit event differences, such as the wx 3.2 generic SpinCtrl seen in PWS-02 | High | Medium | The Mac acceptance run checks native spin-control events, including a typed value without arrows; include these events in the Mac UI spike and check for flaky results |
+| Config location: `pwsafe.cfg` may be written somewhere other than expected on macOS | Medium | Medium | The Mac acceptance run names the file it checked; include the config location in the Mac UI spike |
+| Clipboard: clipboard clearing on minimise is platform-native and not checked automatically on macOS | Medium | High | The Mac acceptance run checks clipboard clearing on minimise; include it in the Mac UI spike |
 | Packaging: CI creates the dmg but does not automatically check that the distributed app installs and starts | Low | High | Robert runs the dmg from `macos-latest.yml`; keep the distributed dmg separate from instrumented coverage builds; consider packaging checks in the Mac UI spike |
 
 ### Dependency: fix the macOS CI queue first
@@ -185,7 +187,7 @@ The macOS queue allows five concurrent jobs. Pushes that change only the board t
 
 ### Mac coverage decision
 
-The earlier version offered (a) a separate fork-only macOS coverage job, using Apple clang / llvm-cov and running only when a pull request changed `src/os/mac`, or (b) leaving the code not measured, with hand review by both code reviewers (Fred Brooks and Dennis Ritchie) and Robert's Mac run. Edsger Dijkstra recommended (b), because the layering rule keeps decision logic out of `src/os/mac` and a separate job would add a second toolchain for rare use.
+The earlier version offered (a) a separate fork-only macOS coverage job, using Apple clang / llvm-cov and running only when a pull request changed `src/os/mac`, or (b) leaving the code not measured, with hand review by both code reviewers (Fred Brooks and Dennis Ritchie) and the Mac acceptance run. Edsger Dijkstra recommended (b), because the layering rule keeps decision logic out of `src/os/mac` and a separate job would add a second toolchain for rare use.
 
 Edsger Dijkstra proposed a cheaper form of **(a)** on 1 January 2027, pending Robert Barbour's approval of this document. If approved, it supersedes that choice and the earlier recommendation. Add a fork-only Mac coverage workflow, guarded by `github.repository == 'rjbarbour/pwsafe'` like `fork-quality.yml`, that builds a Debug coretest with coverage on a Mac runner. Merge its gcovr JSON with the Linux report using `gcovr -a`, so `src/os/mac` and the Mac build of the core are measured. gcovr can read clang/llvm gcov output on macOS. Upstream's macOS workflows stay untouched, which fits PWS-05, and the distributed dmg stays uninstrumented. This takes one extra Mac job per run, more than adding steps to an existing job would, but within the five concurrent Mac jobs once the queue fix is in.
 
@@ -216,12 +218,12 @@ Policy → check → blocks or advises → workflow → implementing task.
 | Missing measured file fails | Missing changed measured `.c`/`.cpp` → fail; missing changed measured `.h` → list for review confirmation, or a review failure that blocks the merge if its new or changed lines add a real branch or condition (§5) | Blocks | `fork-quality.yml` / gate script | **PWS-23** |
 | Judgement exemptions | Reviewed fork-only exemption file under `tools/quality/`, modified measured files only; fails on a missing reason, a location outside the measured tree or lines that no longer exist; generates the exemption appendix (§4) | Blocks misuse (no standing UI exclude list) | `tools/quality/` | **PWS-23** |
 | Mac coverage if Robert picks (a) | Proposed: a fork-only Mac coverage workflow, merged into the Linux report; line and branch only (§9). Whether this blocks is an open question | Advises pending Robert's answer | New fork-only Mac coverage workflow + `fork-quality.yml` | **New task: Mac coverage merge** |
-| Mac coverage if Robert picks (b) | Superseded as a choice. Hand review and Robert's Mac run remain, and the 100% bar still labels `src/os/mac` not measured | Advises (review and Mac run recorded in notes) | none (process) | No gate task; recorded under AC 9 / task notes |
+| Mac coverage if Robert picks (b) | Superseded as a choice. Hand review and the Mac acceptance run remain, and the 100% bar still labels `src/os/mac` not measured | Advises (review and Mac run recorded in notes) | none (process) | No gate task; recorded under AC 9 / task notes |
 | macOS CI queue | `paths-ignore: backlog/**` and concurrency groups on both macOS workflows; prerequisite for Mac coverage and Mac UI automation | Prerequisite (process) | `macos-latest.yml`, `macos-cmake-latest.yml` | Owner to be decided; related to **PWS-13** and **PWS-17**, neither of which covers macOS today |
 | Conditional Visual Studio build | msbuild of the solution, only on pull requests changing `.vcxproj`, `.sln` or `.filters` | Advises pending Robert's answer on blocking | Conditional pull-request build | **New task: conditional VS solution build** |
 | Mac UI automation | One-day spike; if successful, nightly when master has changed and before any upstream submission; never on every pull request | Advises (spike reports its findings) | Scheduled and pre-submission Mac run | **New task: Mac UI spike** |
 | Automated UAT (GUI checks) | Secondary Linux QA harness run traced to ACs | Advises (evidence in task notes); does not replace coretest | Off-repo harness, to move to fork-only `tools/qa/` | Per feature task (no separate gate workflow) |
-| Robert's Mac run | Notes: date, build/commit, checks, result | Advises merge decision | `macos-latest.yml` artefact | Per feature task |
+| Mac acceptance run | Run log assertions and screenshots attached to the pull request; QA records run URL, commit, checks, result | Advises merge decision | Fork-only hosted macOS workflow (PWS-25) | Per feature task |
 
 This document does not implement any of those gates.
 
@@ -248,6 +250,6 @@ Once Robert Barbour approves this revision, Margaret Hamilton writes these tasks
 | Does Mac coverage become part of the blocking 100% bar, including for `src/os/mac`? What happens if the Mac coverage report is missing? | Mac data for `src/os/mac` is supplementary; existing §5 rules remain for the measured tree |
 | An exemption that names a line range can point at different code after earlier lines change. Should the gate also check that the exempted code itself is unchanged? | The gate checks that the lines still exist |
 | Which Visual Studio solutions should the conditional build use? The repository has several. Should a failed Visual Studio build block merging? | Undecided |
-| What criteria determine that the Mac UI spike succeeded? If it succeeds, which changes would still require Robert's manual Mac run? | Robert's manual run remains the acceptance check until the spike succeeds |
+| What criteria determine that the Mac UI spike succeeded? If it succeeds, which changes would still need Robert's own Mac? | PWS-25 sets the pass bar; Robert's own Mac is the last resort only |
 | Who moves the Linux AT-SPI harness into fork-only `tools/qa/`? This move is not one of the four follow-up tasks above | The harness stays off-repo until moved |
 | Should PWS-22 AC 6, AC 9 and AC 13 be updated to match this revision? | Reworded in `42465bb8e` to match this revision; re-checked by Fred Brooks before push |
