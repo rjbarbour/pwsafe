@@ -164,6 +164,8 @@ Evidence is an asserted result in the run log for each check, plus screenshots; 
 
 If GUI driving does not work on the hosted runner, the fallback (PWS-02 AC 8) is a unit test of the parse and commit path run on the Mac runner plus screenshots, with the gap between real keystrokes and that test recorded as residual risk. Subjective look and feel is recorded as residual risk at the Done check. QA records the run URL, commit, checks and result in the task notes.
 
+> **PWS-25 result (1 January 2027).** The spike answered "no" within its time-box. Five runs launched the app, created and unlocked a throwaway safe and opened the Options dialog, but none drove a control inside that dialog, so the key-by-key probe was never reached. This is a no for that harness, not evidence that a hosted runner cannot drive the dialog. Until another approach is tracked and proved, the Mac acceptance run above can evidence only what needs no interaction inside Options: build, bundle inspection, launch, safe creation and unlock, files on disk and screenshots. Mac unit tests also run there. Checks that need a setting changed or Generate pressed use the fallback or go to residual risk, per task. See the PWS-25 notes.
+
 ## 9. macOS-only code coverage
 
 The macOS workflows run coretest but measure no coverage today. They compile the GUI and create a dmg, but do not drive the GUI. The deployment test in `macos-cmake-latest.yml`, which mounts the dmg, is disabled.
