@@ -7,6 +7,8 @@ Two runs, both from the repository root against the build's compile_commands.jso
      changed lines are reported;
   2. added files: clang-tidy with tools/quality/clang-tidy-new-files.yaml (readability-, modernize-)
      on the whole of each C++ file `git diff --diff-filter=A` lists against the merge base.
+     Added files under src/test/ run without TEST_DISABLED's two rules (PWS-26).
+Files in EXCLUDED are left out of both runs (PWS-26).
 Any finding from either run fails the gate. Exceptions, listed in the summary but not failing:
   * a compile error (clang-diagnostic-error) in a header that clang-tidy-diff or the added-file run
     processed on its own: Password Safe's wxWidgets headers are not self-contained (they rely on the
@@ -28,7 +30,18 @@ import re
 import subprocess
 import sys
 
-from gitdiff import CXX, GATED as PATHSPEC, changed_lines, git, merge_base
+from gitdiff import CXX, GATED, changed_lines, git, merge_base
+
+# PWS-26: fork-scoped exceptions, each limited to a path (rulings by Fred Brooks, 2027-01-01).
+# Files clang-tidy never analyses. EffLongWordlist.cpp is the EFF long word list as data, checked
+# against the list's hash and its 7,776 words by its own tests, not hand-written logic.
+EXCLUDED = ['src/core/EffLongWordlist.cpp']
+PATHSPEC = GATED + [f':(exclude){p}' for p in EXCLUDED]
+# Added-file rules not applied to test code under src/test/. Literal inputs keep tests readable
+# against the acceptance criteria, and splitting a test into helpers to cut its complexity risks a
+# fatal googletest assertion that only returns from the helper, so a failing test could still pass.
+TEST_PREFIX = 'src/test/'
+TEST_DISABLED = ['readability-magic-numbers', 'readability-function-cognitive-complexity']
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE_CONFIG = os.path.join(HERE, 'clang-tidy-gate.yaml')
@@ -96,24 +109,29 @@ def main():
     gate = [d for d in gate_parsed if d['line'] in changed.get(d['file'], ())
             or d['rule'] == 'clang-diagnostic-error']
 
-    # 2. Added files (whole file, new-files configuration).
-    new_raw = ''
-    if added:
-        headers = [re.escape(os.path.join(root, f)) for f in added if f.endswith(HEADER)]
+    # 2. Added files (whole file, new-files configuration; test code without TEST_DISABLED).
+    new_raw, new_parsed = '', []
+    tests = [f for f in added if f.startswith(TEST_PREFIX)]
+    groups = (('added files', [f for f in added if f not in tests], []),
+              ('added test files', tests, [f'--checks={",".join("-" + c for c in TEST_DISABLED)}']))
+    for label, files, extra in groups:
+        if not files:
+            continue
+        headers = [re.escape(os.path.join(root, f)) for f in files if f.endswith(HEADER)]
         hf = '^(' + '|'.join(headers) + ')$' if headers else '^$'
-        r = subprocess.run([tidy, '-p', build, f'--config-file={NEW_CONFIG}', f'--header-filter={hf}', '-quiet',
-                            '-extra-arg=-Wno-error', *added], capture_output=True, text=True)
-        new_raw = r.stdout + r.stderr
-        log.append(f'clang-tidy (added files) exit status {r.returncode}')
-        new_parsed = parse(new_raw, root)
-        if r.returncode != 0 and not new_parsed:
-            msg = f'clang-tidy exited {r.returncode} with no findings parsed'
+        r = subprocess.run([tidy, '-p', build, f'--config-file={NEW_CONFIG}', *extra, f'--header-filter={hf}',
+                            '-quiet', '-extra-arg=-Wno-error', *files], capture_output=True, text=True)
+        raw = r.stdout + r.stderr
+        new_raw += raw
+        log.append(f'clang-tidy ({label}) exit status {r.returncode}')
+        parsed = parse(raw, root)
+        if r.returncode != 0 and not parsed:
+            msg = f'clang-tidy ({label}) exited {r.returncode} with no findings parsed'
             print(f'### clang-tidy\n\n**clang-tidy: FAIL** ({msg})')
             if r.stderr.strip():
                 print(r.stderr.strip(), file=sys.stderr)
             sys.exit(1)
-    else:
-        new_parsed = []
+        new_parsed += parsed
     new = [d for d in new_parsed if d['file'] in added or d['rule'] == 'clang-diagnostic-error']
 
     with open(os.path.join(a.out, 'clang-tidy-raw.txt'), 'w', encoding='utf-8') as fh:
