@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@dennis-ritchie'
 created_date: '2027-01-01 03:38'
-updated_date: '2027-01-01 04:26'
+updated_date: '2027-01-01 04:33'
 labels:
   - quality
 dependencies: []
@@ -51,4 +51,6 @@ Run 3 at c5166d389 (save panel by structure; Grace read the delta): https://gith
 Input to AC 4 (the evidence workflow), from runs 2–3: the app writes ~/Library/Preferences/org.pwsafe.pwsafe.plist (domain org.pwsafe.pwsafe) regardless of HOME. The evidence run must `defaults delete org.pwsafe.pwsafe` at start and in always(), assert both UseLocalPassphrasePolicy and PassphraseWordCount in pwsafe.cfg under the fresh HOME, and assert by key name only (defaults read, no values logged) that neither key is in the plist; if they are, it goes back to Barbara as an Option A design issue.
 
 Run 4 at 4e885bdc9 (listbook navigation; Grace read the delta; EM: last attempt on this path): https://github.com/rjbarbour/pwsafe/actions/runs/53088104445: failure
+
+Run 4b at d99ea6cc3 (window chosen by appearance after Options...; EM terms at 04:29; Grace read; last run): https://github.com/rjbarbour/pwsafe/actions/runs/53088839761: failure
 <!-- SECTION:NOTES:END -->
