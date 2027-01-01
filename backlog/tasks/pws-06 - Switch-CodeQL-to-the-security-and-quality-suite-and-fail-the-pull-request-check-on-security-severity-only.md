@@ -3,11 +3,11 @@ id: PWS-06
 title: >-
   Switch CodeQL to the security-and-quality suite and fail the pull request
   check on security severity only
-status: In Progress
+status: Review
 assignee:
   - '@grace-hopper'
 created_date: '2026-10-08 12:50'
-updated_date: '2027-01-01 01:26'
+updated_date: '2027-01-01 01:29'
 labels:
   - quality
 dependencies:
@@ -50,6 +50,8 @@ DoR re-check after standard merge AC: pass. AC 8 is testable (two recorded code 
 2026-10-08 (Fred Brooks): returned from Ready to To Do to keep Ready within the limit of 1 to 3 when PWS-02 became Ready. Its DoR pass still stands.
 
 2026-10-12 (Fred Brooks, board sync): Ready column empty (0/3). Restored to Ready; DoR pass from 2026-10-08 still stands (returned to To Do only for the Ready WIP limit when PWS-02 became Ready).
+
+2027-01-01 (Fred Brooks, board sync): moved In Progress to Review. PR #8 is open at head 9adfdf2264c59481d198b193acea09e5a8f9b7e5. Checks on that head were still running when this status was set, so this move records only that the pull request is open. Reviews, QA and merge are still outstanding.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
