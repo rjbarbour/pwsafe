@@ -1,11 +1,11 @@
 ---
 id: PWS-25
 title: Prove a hosted macOS runner can drive and evidence PWS-02's Mac checks
-status: In Progress
+status: Done
 assignee:
   - '@dennis-ritchie'
 created_date: '2027-01-01 03:38'
-updated_date: '2027-01-01 04:38'
+updated_date: '2027-01-01 04:42'
 labels:
   - quality
 dependencies: []
@@ -27,10 +27,10 @@ A time-boxed spike, at most one day of work. Its output is a yes or no with a ru
 - [ ] #4 Given a run, when preferences are saved, then the log asserts the path of the real cfg file, that both keys are present, that a count of 4 survives an app restart, and that the throwaway safe's checksum is unchanged
 - [ ] #5 Given a generated passphrase, when it is copied, then the log asserts that a hash of the pbpaste output equals a hash of the field, and that each word is on the EFF list; then that the clipboard is cleared on minimise and after the timeout, and that the strength meter updates
 - [ ] #6 Given the Preferences page list, when a screenshot is taken, then it shows the page icon (AC 6 evidence)
-- [ ] #7 Given any run, when its logs and artefacts are inspected, then they contain no generated passphrase or clipboard contents, the password field is masked in every screenshot, each run uses a fresh HOME or an empty preferences domain, the throwaway safe is created inside the job, and no `*.psafe3` is committed
-- [ ] #8 Given the spike ends, when the task notes are read, then they record a yes or no for each of ACs 1 to 6 with the run URL, and, if GUI driving failed, state that PWS-02 AC 8's macOS cases fall back to a unit test plus screenshots, with the gap as residual risk
-- [ ] #9 Given the spike workflow file on `codex/PWS-25-macos-evidence-spike`, when it is about to make its first run that types into the app, then Fred Brooks has reviewed the file for secrets hygiene (no passphrase or clipboard contents logged or uploaded, password field masked, a fresh HOME, a throwaway safe created in the job) and Grace Hopper has read it, and the task notes record both
-- [ ] #10 Given AC 8's yes or no is recorded in the task notes, when the spike ends, then the `codex/PWS-25-macos-evidence-spike` branch is deleted and nothing from it is merged; if the answer is yes, the real evidence workflow is tracked as a separate new task carrying the standard merge AC
+- [x] #7 Given any run, when its logs and artefacts are inspected, then they contain no generated passphrase or clipboard contents, the password field is masked in every screenshot, each run uses a fresh HOME or an empty preferences domain, the throwaway safe is created inside the job, and no `*.psafe3` is committed
+- [x] #8 Given the spike ends, when the task notes are read, then they record a yes or no for each of ACs 1 to 6 with the run URL, and, if GUI driving failed, state that PWS-02 AC 8's macOS cases fall back to a unit test plus screenshots, with the gap as residual risk
+- [x] #9 Given the spike workflow file on `codex/PWS-25-macos-evidence-spike`, when it is about to make its first run that types into the app, then Fred Brooks has reviewed the file for secrets hygiene (no passphrase or clipboard contents logged or uploaded, password field masked, a fresh HOME, a throwaway safe created in the job) and Grace Hopper has read it, and the task notes record both
+- [x] #10 Given AC 8's yes or no is recorded in the task notes, when the spike ends, then the `codex/PWS-25-macos-evidence-spike` branch is deleted and nothing from it is merged; if the answer is yes, the real evidence workflow is tracked as a separate new task carrying the standard merge AC
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -75,4 +75,6 @@ Outcome: NO. Fred Brooks ruled there will be no fifth approach and no follow-on 
 AC 10: Spike branch codex/PWS-25-macos-evidence-spike deleted at 2027-01-01 04:35 GMT; last head d99ea6cc3; nothing merged.
 
 AC 7 hygiene, rechecked against the downloaded job logs and artefacts: run 1 https://github.com/rjbarbour/pwsafe/actions/runs/53084599203; run 2 https://github.com/rjbarbour/pwsafe/actions/runs/53086625623; run 3 https://github.com/rjbarbour/pwsafe/actions/runs/53087347425; run 4 https://github.com/rjbarbour/pwsafe/actions/runs/53088104445; run 4b https://github.com/rjbarbour/pwsafe/actions/runs/53088839761. All five runs created a fresh HOME; no generated passphrase or clipboard contents were found in any run's logs or downloaded artefacts, and none of those artefacts contains a *.psafe3 file (each job also logged that the evidence directory had no *.psafe3 file). Run 1: the app did not launch; no screenshot, no safe created. Run 2: no screenshot, and no completed safe creation (stopped at the save dialog before setting a password). Runs 3, 4 and 4b: a throwaway safe was created and unlocked inside the job. Runs 3 and 4: no screenshot. Run 4b: the only screenshot, which shows the Options dialog and no password field. The workflow source printed in each job log includes the password-masking command; no runtime masked-password marker appears in the logs, and only runs 3, 4 and 4b logged that the secure password-entry phase passed. The runner's real ~/Library/Preferences also contained org.pwsafe.pwsafe.plist in runs 2, 3, 4 and 4b, so a fresh HOME did not isolate that domain.
+
+2027-01-01 04:42 GMT, Fred Brooks (Done check, DoD v1.1): accepted. The spike answered its question: AC 2 is a recorded NO with evidence; ACs 1 to 6 each have a yes or no with a run URL (AC 8); hygiene is recorded for all five runs (AC 7, `34a42135a`); the pre-run review and platform read are recorded (AC 9); the branch is deleted with nothing merged (AC 10). ACs 1 to 6 are answers, not deliverables, so they stay unticked where the answer was no. Residual risk is carried in R-20 and in test-strategy §8 (`73d7a5443`). No follow-on task, by ruling.
 <!-- SECTION:NOTES:END -->
