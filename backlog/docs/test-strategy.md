@@ -7,7 +7,9 @@ created_date: '2026-10-08'
 
 # Test strategy: rjbarbour/pwsafe fork
 
-**Status: draft.** Awaiting Robert Barbour's approval (PWS-22 AC 14). Open points: Grace Hopper owns the coverage runner and compiler (AC 3; the move lands in PWS-23 once she confirms); Robert Barbour owns the macOS coverage choice (AC 9).
+**Status: draft.** Awaiting Robert Barbour's approval (PWS-22 AC 14). Open points: Grace Hopper owns the coverage runner and compiler (AC 3; the move lands in PWS-23 once she confirms); Robert Barbour owns the open questions in §11.
+
+This revision follows Robert Barbour's direction of 8 October 2026 and 1 January 2027 and supersedes the version last reviewed at `81644c9dd`. Robert approved the direction of the revisions; this revised document still awaits his approval.
 
 This is the fork's test policy for implementers, reviewers and QA. New code under the measured tree must meet 100% line, branch and condition coverage, with parameter and boundary tests, unit tests, automated UAT, and light integration tests only around key interfaces. There is no obligation to raise coverage of existing code. Gates that enforce the bar are implemented elsewhere (PWS-07, PWS-18, PWS-23); this document defines the policy only.
 
@@ -16,7 +18,7 @@ This is the fork's test policy for implementers, reviewers and QA. New code unde
 ```mermaid
 flowchart TB
   mac["Robert's Mac run<br/>manual UAT on the dmg"]
-  gui["GUI checks<br/>Linux/GTK AT-SPI harness"]
+  gui["GUI checks<br/>Linux/GTK AT-SPI harness (secondary)"]
   integ["Light integration tests<br/>inside coretest"]
   unit["coretest unit tests<br/>GoogleTest in src/test"]
   mac --> gui --> integ --> unit
@@ -24,10 +26,25 @@ flowchart TB
 
 | Level | What belongs here | Who / what runs it | Platforms |
 |---|---|---|---|
-| Unit (coretest) | Pure logic, policies, prefs behaviour, fail-closed paths, parameter and boundary cases | `coretest` (GoogleTest under `src/test`), via `ctest -R Coretests` or the `coretest` binary | Linux (CMake in `cmake-build.yml`; coverage in fork-only `fork-quality.yml`); macOS (`macos-latest.yml`, `macos-cmake-latest.yml`) |
+| Unit (coretest) | Pure logic, policies, prefs behaviour, fail-closed paths, parameter and boundary cases | `coretest` (GoogleTest under `src/test`), via `ctest -R Coretests` or the `coretest` binary | Linux (CMake in `cmake-build.yml`; coverage in fork-only `fork-quality.yml`); Windows (MSVC CMake in `cmake-build.yml`); macOS (`macos-latest.yml`, `macos-cmake-latest.yml`) |
 | Light integration | Wiring across a small number of already-tested units (see §7) | Same `coretest` run as unit tests | Same as unit |
-| GUI checks | Dialog behaviour and dialog→core wiring, traced to a task's acceptance criteria | QA harness at `/workspace/qa-dialog-check` (**off-repo**, a known limit logged as RAID R-12; AT-SPI / pyatspi under Xvfb; fresh scratch home per run so `pwsafe.cfg` starts at first run) | Linux/GTK only |
+| GUI checks | Dialog behaviour and dialog→core wiring, traced to a task's acceptance criteria | Secondary Linux QA harness, currently at `/workspace/qa-dialog-check` (**off-repo**, RAID R-12), to move to fork-only `tools/qa/` (AT-SPI / pyatspi under Xvfb; fresh scratch home per run so `pwsafe.cfg` starts at first run). Proposed Mac UI tests depend on the spike in §8 | Linux/GTK; macOS if the spike succeeds |
 | Robert's Mac run | User-visible UI and platform-native behaviour before merge | Robert Barbour, from the `PasswordSafe-macOS*.dmg` in the artefact named `PasswordSafe-macOS.<sha>` uploaded by `macos-latest.yml` | macOS only |
+
+### Tests and CI today
+
+Fork `master` has 126 coretest tests; PR #2 (`19a7302f4`) has 147. There are 20 CLI tests. Upstream has no UI or integration test suite; light integration tests run inside coretest (§7). The Linux baseline for core line coverage is 39.4% (Grace Hopper's baseline at `f24fd88`). No existing code has to raise that figure (§10).
+
+Workflow files were checked at fork master `7003b676e`.
+
+| Workflow | Triggers | Runner and work |
+|---|---|---|
+| `cmake-build.yml` | Every push and pull request; concurrency group cancels superseded runs | `windows-latest`: MSVC, builds the MFC GUI, compiles `src/os/windows` and runs coretest. `ubuntu-latest`: wxWidgets 3.2.4. `ubuntu-22.04`: wxWidgets 3.0.5. Both Linux jobs build and test. The macOS entry is commented out |
+| `macos-latest.yml` (`mac-pwsafe`) | Every push, pull requests to master, and manual runs; no concurrency group | `macos-15`, wxWidgets 3.2.10: builds the GUI and tests with xcodebuild, runs coretest and `pwsafe-cli-test`, and produces a universal dmg (arm64 and x86_64) |
+| `macos-cmake-latest.yml` | Pushes to master, pull requests to master, and manual runs; no concurrency group | `macos-latest` (the `macos-26-arm64` image in October 2026), wxWidgets 3.2.10: configures with CMake, builds with xcodebuild, runs `ctest` and produces a dmg |
+| `fork-quality.yml` (fork-only; PWS-05 and PWS-07 merged) | Pushes to master, pull requests to master, and manual runs; concurrency group | Linux gcovr 8.6 coverage of coretest only. The quality job runs on pull requests: clang-tidy, cppcheck, lizard, CRAP, changed-line coverage and layering |
+
+PR #2 edits Visual Studio, CodeBlocks and Makefile build files that no CI job builds (§11). Neither macOS workflow measures coverage today.
 
 Most new behaviour is proved at the bottom. GUI checks confirm the dialogs wire to that behaviour. The Mac run covers what Linux cannot see.
 
@@ -37,7 +54,7 @@ Most new behaviour is proved at the bottom. GUI checks confirm the dialogs wire 
 
 **New code:** the lines a pull request adds or changes against its merge base (whole new files, plus changed lines in existing files).
 
-**Measured tree:** code that coretest instruments — `src/core`, `src/os/unix`, and the shared files directly under `src/os` (for example `file.h`, `typedefs.h`). `tools/quality/coverage.sh` already filters on all of `src/os/` (and `src/core/`); vendored `src/core/pugixml` and `src/core/crypto/external` are excluded. See §5 for files that are not measured.
+**Measured tree:** code that coretest instruments — `src/core`, `src/os/unix`, and the shared files directly under `src/os` (for example `file.h`, `typedefs.h`). `tools/quality/coverage.sh` already filters on all of `src/os/` (and `src/core/`); vendored `src/core/pugixml` and `src/core/crypto/external` are excluded. See §5 for files that are not measured. The planned Mac coverage merge adds line and branch data for the Mac build of the core and for `src/os/mac` (§9).
 
 ### How each metric is measured
 
@@ -72,22 +89,32 @@ The branch measure uses gcovr's:
 
 **Why:** those are compiler-generated exception and unreachable branches that cannot be exercised meaningfully from tests. Without them the 100% branch figure is noise.
 
-Condition coverage is not affected by these options. gcovr does not report how many branches it excluded, so the coverage job computes and prints that count (§11, "Throw / unreachable branch exclusions") so every report means the same thing.
+Condition coverage is not affected by these options. gcovr does not report how many branches it excluded, and throw and unreachable branches excluded by flags leave no trace in its report. The coverage job therefore computes and prints the count of each (§11, "Throw / unreachable branch exclusions"), so every report means the same thing.
 
-Beyond the vendored-directory filters in §2, no other coverage exclusions are used. Any exemption is a reasoned entry in a reviewed file under `tools/quality/` (**PWS-23**), only for judgement calls in modified measured files (`src/core`, `src/os/unix`, or shared files directly under `src/os`) — never a standing list of UI files.
+**Coverage exemptions.** Beyond the vendored-directory filters in §2, these two flags and the exemptions below, no other coverage exclusions are used. At the architect's request, the default mechanism remains a fork-only, reviewed exemption file under `tools/quality/` (**PWS-23**). Files under `src/` go into the upstream pull request, so in-code coverage markers there would be changes for upstream maintainers to accept. The exemption file does not require edits to `src/`.
+
+- Each entry names the file, the line range or function, and the reason. Entries change only in a reviewed pull request.
+- Exemptions are only for judgement calls in modified measured files — never a standing list of UI files.
+- The fork's coverage runs pass the entries to gcovr through fork-only options, such as `--exclude-lines-by-pattern` or line filters. Each exclusion applies only to the named file and location: gcovr's pattern options match text independently of file names, so they are not used where they would exclude code elsewhere.
+- The gate fails an entry with no reason, an entry outside the measured tree, or an entry pointing to lines that no longer exist.
+- Each coverage report has a generated appendix listing every exemption (file, location and reason), plus the counts of throw branches and unreachable branches excluded by flags. The headline for new measured code still reads 100%, and every exception is visible.
+
+Today, gcovr 8.6 flags lines excluded by in-code markers in its JSON (`gcovr/excluded`) but does not record the reason, and its text report silently shows 100%. `tools/quality/coverage.sh` does not pass `--no-markers`. There are no coverage-exclusion markers in `src` today. Until Robert decides otherwise, the planned Linux and Mac coverage runs will use `--no-markers`, so only entries in the exemption file exempt code from the coverage bar. Whether any in-code marker should ever be allowed is an open question (§11).
 
 ## 5. What the coverage bar does and does not measure
 
 The 100% bar applies only to the measured tree in §2.
 
-**Not measured.** The coverage report lists these changed files rather than leaving them out silently:
+**Not measured.** As Grace Hopper and Barbara Liskov agreed, the coverage report labels `src/ui` and every other unmeasured area as not measured, and lists such changed files rather than leaving them out silently:
 
 | Path | Label in the report |
 |---|---|
-| `src/ui`, `src/os/mac` | not measured (GUI or platform wiring, reviewed by hand) |
-| `src/os/windows` | not measured (not built in fork CI) |
+| `src/ui` | not measured (GUI or platform wiring, reviewed by hand) |
+| `src/os/mac` | not measured (GUI or platform wiring, reviewed by hand). After the Mac coverage merge, the report also shows its line and branch coverage as supplementary data (§9) |
+| `src/os/windows` | not measured (platform wiring, reviewed by hand; built and tested by the Windows job in `cmake-build.yml`, but that job measures no coverage) |
+| Vendored `src/core/pugixml` and `src/core/crypto/external`, and other areas outside the measured tree | not measured, with the reason |
 
-The strategy must not be read as if GUI or platform code meets the 100% bar.
+The strategy must not be read as if GUI or platform code meets the 100% bar. Merging Mac data must preserve the Linux condition data; no file is counted as meeting the 100% bar on Mac line and branch data alone.
 
 **Missing-file rule.** A changed measured `.c` or `.cpp` file (under `src/core`, `src/os/unix` or directly under `src/os`) that is missing from the coverage report fails the gate. A changed measured `.h` that is missing is listed as "not in coverage report: no executable code, confirm in review", and both code reviewers (Fred Brooks and Dennis Ritchie) confirm that its new or changed lines add only declarations, constants and trivial accessors. A header whose **new or changed lines** add a real branch or condition (inline function, template, class body) is a review failure that blocks the merge, and goes back to move that logic into a measured `.cpp`. Logic already in an upstream header is existing code and carries no obligation (§10).
 
@@ -120,7 +147,11 @@ coretest does not build the dialogs, so dialog→core wiring is checked at the *
 
 ## 8. Automated UAT and Robert's Mac run
 
-**Automated UAT** for this fork means the Linux/GTK GUI checks. They live **off-repo** under `/workspace/qa-dialog-check` (RAID R-12), are driven with AT-SPI (pyatspi) under Xvfb on their own display and D-Bus session, and use a **fresh scratch home per run** (`mktemp -d`, with matching XDG paths). `pwsafe.cfg` is absent at the start of the run. The task notes record the scratch path used. QA runs them per task; each check is traced to that task's acceptance criteria (including dialog→core wiring). Screenshots may be taken for layout. The harness does not modify the git tree.
+**Mac UI automation spike.** Run a time-boxed spike of about one day, after the macOS CI queue fix (§9). Compare XCUITest with accessibility scripting through osascript or Python. GitHub macOS runner images pre-grant accessibility (TCC) access to bash and osascript, and XCUITest's `XCUIApplication(bundleIdentifier:)` can drive any `.app`. The spike covers the platform-native behaviours listed below and records stability, because wxWidgets' own Mac CI skips its SpinCtrl and TextCtrl tests, which suggests those tests can be flaky.
+
+If the spike succeeds, Mac UI tests run **nightly when master has changed** and **before any upstream submission**, never on every pull request. Robert Barbour's manual Mac run remains the acceptance check until then.
+
+**Automated UAT** for this fork means the Linux/GTK GUI checks, which are now **secondary**. They currently live **off-repo** under `/workspace/qa-dialog-check` (RAID R-12) and will move into fork-only `tools/qa/`, so the harness can be reviewed. It will not be part of an upstream pull request. The checks are driven with AT-SPI (pyatspi) under Xvfb on their own display and D-Bus session, and use a **fresh scratch home per run** (`mktemp -d`, with matching XDG paths). `pwsafe.cfg` is absent at the start of the run. The task notes record the scratch path used. QA runs them per task; each check is traced to that task's acceptance criteria (including dialog→core wiring). Screenshots may be taken for layout. The harness does not modify the git tree.
 
 **Robert Barbour's Mac run** is required for any user-visible UI change before he decides on the merge, and specifically for platform-native behaviour:
 
@@ -129,28 +160,48 @@ coretest does not build the dialogs, so dialog→core wiring is checked at the *
 - clipboard clearing on minimise
 - a cheap screenshot for layout
 
-It is run from the `PasswordSafe-macOS*.dmg` in the GitHub Actions artefact named `PasswordSafe-macOS.<sha>` uploaded by `.github/workflows/macos-latest.yml` (not the `passwordsafe-*.dmg` from `macos-cmake-latest.yml`). The result is recorded in the task notes with date, build/commit, what was checked, and the result.
+It is run from the `PasswordSafe-macOS*.dmg` in the GitHub Actions artefact named `PasswordSafe-macOS.<sha>` uploaded by `.github/workflows/macos-latest.yml` (not the `passwordsafe-*.dmg` from `macos-cmake-latest.yml`). On pull requests, the artefact name uses the merge-commit sha (`github.sha`), not the pull request head sha; use the workflow run for the pull request to match the artefact to its head commit. Artefacts expire after 90 days. The result is recorded in the task notes with date, build/commit, what was checked, and the result.
 
-## 9. macOS-only code coverage (open point — Robert Barbour)
+## 9. macOS-only code coverage
 
-The macOS workflows run coretest but measure no coverage today.
+The macOS workflows run coretest but measure no coverage today. They compile the GUI and create a dmg, but do not drive the GUI. The deployment test in `macos-cmake-latest.yml`, which mounts the dmg, is disabled.
 
-Two options:
+### Risk assessment
 
-| Option | What it does |
-|---|---|
-| **(a)** Fork-only macOS coverage job | Runs only when a pull request changes `src/os/mac`; uses Apple clang / llvm-cov |
-| **(b)** Not measured | Listed in the report as not measured; reviewed by hand by both code reviewers (Fred Brooks and Dennis Ritchie) plus Robert's Mac run |
+The following covers behaviour with no automated macOS coverage today. Likelihood and impact are QA estimates.
 
-**Recommendation (Edsger Dijkstra): (b).** The layering rule keeps decision logic out of `src/os/mac`, so there is little to measure; the Mac workflows already run the full coretest; and (a) adds a second toolchain for a job that would rarely trigger. If a pull request ever needs real logic in `src/os/mac`, that is a design exception and the trigger to add (a).
+| Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|
+| Behaviour differences in GUI wiring: the Mac GUI differs from the Linux build used by the AT-SPI harness | Medium | High | Keep decision logic in measured code (§6); Robert's manual Mac run; Mac UI automation spike, then Mac UI tests nightly when master changes and before any upstream submission (§8) |
+| macOS-only code in `src/os/mac`: compiled and executed on Mac CI, but its coverage is unknown | Medium | Medium | Merge line and branch coverage from an existing Mac job into the Linux report; keep decision logic out of `src/os/mac`; hand review by both code reviewers |
+| Toolkit event differences, such as the wx 3.2 generic SpinCtrl seen in PWS-02 | High | Medium | Robert's manual Mac run checks native spin-control events, including a typed value without arrows; include these events in the Mac UI spike and check for flaky results |
+| Config location: `pwsafe.cfg` may be written somewhere other than expected on macOS | Medium | Medium | Robert's Mac run names the file it checked; include the config location in the Mac UI spike |
+| Clipboard: clipboard clearing on minimise is platform-native and not checked automatically on macOS | Medium | High | Robert's Mac run checks clipboard clearing on minimise; include it in the Mac UI spike |
+| Packaging: CI creates the dmg but does not automatically check that the distributed app installs and starts | Low | High | Robert runs the dmg from `macos-latest.yml`; keep the distributed dmg separate from instrumented coverage builds; consider packaging checks in the Mac UI spike |
 
-Until Robert chooses, this is an **open point owned by Robert Barbour**. His answer is recorded in the PWS-22 task notes.
+### Dependency: fix the macOS CI queue first
+
+The macOS queue allows five concurrent jobs. Pushes that change only the board trigger macOS builds, and in October 2026 108 runs queued up. Before adding Mac coverage or Mac UI automation, fix the queue by adding `paths-ignore: backlog/**` and concurrency groups to both macOS workflows. This overlaps **PWS-13** (skip CodeQL on board-only pushes) and **PWS-17** (fork-quality concurrency and tracker-only pushes), but the current scope of each covers only its own workflow. Neither extends that change to the macOS workflows yet (§11, open questions).
+
+### Mac coverage decision
+
+The earlier version offered (a) a separate fork-only macOS coverage job, using Apple clang / llvm-cov and running only when a pull request changed `src/os/mac`, or (b) leaving the code not measured, with hand review by both code reviewers (Fred Brooks and Dennis Ritchie) and Robert's Mac run. Edsger Dijkstra recommended (b), because the layering rule keeps decision logic out of `src/os/mac` and a separate job would add a second toolchain for rare use.
+
+On 1 January 2027 Robert Barbour approved a cheaper form of **(a)**, which supersedes that choice and the earlier recommendation. Turn on coverage in an existing Mac job and merge its gcovr JSON with the Linux report using `gcovr -a`, so `src/os/mac` and the Mac build of the core are measured. gcovr can read clang/llvm gcov output on macOS. The estimated added cost is 1–3 minutes per run. This does not add a separate Mac job.
+
+This gives **line and branch coverage but no condition coverage**, because gcovr ignores MC/DC. The condition bar still relies on Barbara Liskov's layering rule (§6, unchanged): new decision logic goes in `src/core` or `src/os` where Linux coretest reaches it, and `src/ui` and `src/os/mac` hold only wiring. `src/os/mac` and `src/ui` remain labelled not measured for the 100% bar, and both code reviewers still review that wiring by hand. If a pull request ever needs real decision logic in `src/os/mac`, that remains a design exception.
 
 ## 10. Existing code
 
 Existing code carries **no obligation** to raise coverage. When a pull request changes existing lines, its notes state which changed lines are covered and why any are not, and both code reviewers (Fred Brooks and Dennis Ritchie) accept that.
 
 ## 11. Gate map
+
+### Windows
+
+Changes to shared code are covered by the MSVC CMake build that already runs in `cmake-build.yml` on every push and pull request. The remaining gap is the Visual Studio solution and project files: PR #2 changes `.vcxproj` and `.filters` files that this build does not use. Add an **msbuild** build of the Visual Studio solution that runs **only when a pull request changes** `.vcxproj`, `.sln` or `.filters` files. CodeBlocks projects and the old Makefiles remain unbuilt by CI; this is an accepted risk.
+
+### Gates
 
 Policy → check → blocks or advises → workflow → implementing task.
 
@@ -160,13 +211,43 @@ Policy → check → blocks or advises → workflow → implementing task.
 | 100% branch coverage on changed lines; condition once condition data is in the report | `gate_changed.py` reads gcovr JSON for uncovered branches (and conditions once the "Condition coverage enabled in the report" gate puts them in the report) on changed measured lines | Blocks | `fork-quality.yml` | **PWS-23** |
 | Condition coverage enabled in the report | Build with `-fcondition-coverage`; gcovr JSON `conditions` populated; runner/compiler move once Grace confirms | Blocks once the bar is live (report must carry the data the gate reads) | `fork-quality.yml` + `tools/quality/coverage.sh` | **PWS-23** |
 | Coverage accuracy (suspicious hits counted) | `--gcov-suspicious-hits-threshold` in `coverage.sh` | Advises accuracy of the report the gate reads | `fork-quality.yml` + `coverage.sh` | **PWS-18** |
-| Throw / unreachable branch exclusions | `--exclude-throw-branches`, `--exclude-unreachable-branches`; job computes and prints the excluded-branch count | Blocks (defines what 100% branch means) | `coverage.sh` | **PWS-23** |
+| Throw / unreachable branch exclusions | `--exclude-throw-branches`, `--exclude-unreachable-branches`; job computes and prints the excluded-branch counts in the appendix | Blocks (defines what 100% branch means) | `coverage.sh` | **PWS-23** |
 | Not-measured labelling | Report lists changed `src/ui` / `src/os/mac` / `src/os/windows` files as not measured with the reason in §5 | Blocks if omitted silently | `fork-quality.yml` / gate script | **PWS-23** |
 | Missing measured file fails | Missing changed measured `.c`/`.cpp` → fail; missing changed measured `.h` → list for review confirmation, or a review failure that blocks the merge if its new or changed lines add a real branch or condition (§5) | Blocks | `fork-quality.yml` / gate script | **PWS-23** |
-| Judgement exemptions | Reasoned entry in a reviewed file under `tools/quality/`, modified measured files only | Blocks misuse (no standing UI exclude list) | `tools/quality/` | **PWS-23** |
-| Mac coverage if Robert picks (a) | Fork-only macOS coverage job on `src/os/mac` changes | Blocks when that job is required | new `fork-*.yml` | **New task** |
-| Mac coverage if Robert picks (b) | Hand review + Mac run; not-measured label | Advises (review and Mac run recorded in notes) | none (process) | No gate task; recorded under AC 9 / task notes |
-| Automated UAT (GUI checks) | QA harness run traced to ACs | Advises (evidence in task notes); does not replace coretest | off-repo harness | Per feature task (no separate gate workflow) |
+| Judgement exemptions | Reviewed fork-only exemption file under `tools/quality/`, modified measured files only; fails on a missing reason, a location outside the measured tree or lines that no longer exist; generates the exemption appendix (§4) | Blocks misuse (no standing UI exclude list) | `tools/quality/` | **PWS-23** |
+| Mac coverage if Robert picks (a) | Approved: coverage in an existing Mac job, merged into the Linux report; line and branch only (§9). Whether this blocks is an open question | Advises pending Robert's answer | Existing Mac workflow + `fork-quality.yml` | **New task: Mac coverage merge** |
+| Mac coverage if Robert picks (b) | Superseded as a choice. Hand review and Robert's Mac run remain, and the 100% bar still labels `src/os/mac` not measured | Advises (review and Mac run recorded in notes) | none (process) | No gate task; recorded under AC 9 / task notes |
+| macOS CI queue | `paths-ignore: backlog/**` and concurrency groups on both macOS workflows; prerequisite for Mac coverage and Mac UI automation | Prerequisite (process) | `macos-latest.yml`, `macos-cmake-latest.yml` | Owner to be decided; related to **PWS-13** and **PWS-17**, neither of which covers macOS today |
+| Conditional Visual Studio build | msbuild of the solution, only on pull requests changing `.vcxproj`, `.sln` or `.filters` | Advises pending Robert's answer on blocking | Conditional pull-request build | **New task: conditional VS solution build** |
+| Mac UI automation | One-day spike; if successful, nightly when master has changed and before any upstream submission; never on every pull request | Advises (spike reports its findings) | Scheduled and pre-submission Mac run | **New task: Mac UI spike** |
+| Automated UAT (GUI checks) | Secondary Linux QA harness run traced to ACs | Advises (evidence in task notes); does not replace coretest | Off-repo harness, to move to fork-only `tools/qa/` | Per feature task (no separate gate workflow) |
 | Robert's Mac run | Notes: date, build/commit, checks, result | Advises merge decision | `macos-latest.yml` artefact | Per feature task |
 
 This document does not implement any of those gates.
+
+### Follow-up tasks
+
+Once Robert Barbour approves this revision, Margaret Hamilton writes these tasks. Mac coverage and the Mac UI spike depend on the macOS CI queue fix (§9).
+
+| Follow-up | Scope |
+|---|---|
+| Mac coverage merge | Enable coverage in an existing Mac job and merge its gcovr JSON into the Linux report |
+| Coverage-exemption gate and appendix | Validate the fork-only exemption file and generate the appendix; coordinate with PWS-23, which owns the existing exemption gates |
+| Conditional VS solution build | Add the msbuild build for pull requests that change Visual Studio build files |
+| Mac UI spike | Compare XCUITest and accessibility scripting in about one day |
+
+### Open questions for Robert Barbour
+
+| Question | Current position in this draft |
+|---|---|
+| Robert originally suggested in-code comments as coverage exceptions. Should any in-code marker ever be allowed, for example in fork-only files? | Default is the fork-only exemption file, at the architect's request |
+| Which task should fix the macOS CI queue? PWS-13 and PWS-17 overlap with the fix but exclude the macOS workflows | The queue fix remains a prerequisite; ownership is undecided |
+| Earlier fork CI decisions left upstream workflows untouched. May the queue fix and Mac coverage change `macos-latest.yml` or `macos-cmake-latest.yml`, or must they be fork-only? | Undecided; this document changes no workflow |
+| Should the board-only filter apply only to pushes, or also to pull requests? A skipped required check can remain pending (noted in PWS-17) | Undecided |
+| Which existing Mac job should collect coverage, and how is the distributed dmg kept free of instrumentation? Both Mac workflows build Release binaries | Undecided; the packaged dmg should remain uninstrumented |
+| Does Mac coverage become part of the blocking 100% bar, including for `src/os/mac`? What happens if the Mac coverage report is missing? | Mac data for `src/os/mac` is supplementary; existing §5 rules remain for the measured tree |
+| An exemption that names a line range can point at different code after earlier lines change. Should the gate also check that the exempted code itself is unchanged? | The gate checks that the lines still exist |
+| Which Visual Studio solutions should the conditional build use? The repository has several. Should a failed Visual Studio build block merging? | Undecided |
+| What criteria determine that the Mac UI spike succeeded? If it succeeds, which changes would still require Robert's manual Mac run? | Robert's manual run remains the acceptance check until the spike succeeds |
+| Who moves the Linux AT-SPI harness into fork-only `tools/qa/`? This move is not one of the four follow-up tasks above | The harness stays off-repo until moved |
+| Should PWS-22 AC 6, AC 9 and AC 13 be updated to match this revision? They still describe the earlier options and the incorrect Windows reason | The document records the corrected facts and the approved choices |
