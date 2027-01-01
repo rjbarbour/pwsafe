@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@dennis-ritchie'
 created_date: '2027-01-01 03:38'
-updated_date: '2027-01-01 04:35'
+updated_date: '2027-01-01 04:38'
 labels:
   - quality
 dependencies: []
@@ -73,4 +73,6 @@ Evidence summary: run 1 failed to attach the dmg and did not launch Password Saf
 Outcome: NO. Fred Brooks ruled there will be no fifth approach and no follow-on task. PWS-02 AC 8 takes its written fallback: its macOS cases fall back to a unit test plus screenshots. Residual risk: driving the Options dialog key by key on a hosted macOS runner was not demonstrated (https://github.com/rjbarbour/pwsafe/actions/runs/53088839761).
 
 AC 10: Spike branch codex/PWS-25-macos-evidence-spike deleted at 2027-01-01 04:35 GMT; last head d99ea6cc3; nothing merged.
+
+AC 7 hygiene, rechecked against the downloaded job logs and artefacts: run 1 https://github.com/rjbarbour/pwsafe/actions/runs/53084599203; run 2 https://github.com/rjbarbour/pwsafe/actions/runs/53086625623; run 3 https://github.com/rjbarbour/pwsafe/actions/runs/53087347425; run 4 https://github.com/rjbarbour/pwsafe/actions/runs/53088104445; run 4b https://github.com/rjbarbour/pwsafe/actions/runs/53088839761. All five runs created a fresh HOME; no generated passphrase or clipboard contents were found in any run's logs or downloaded artefacts, and none of those artefacts contains a *.psafe3 file (each job also logged that the evidence directory had no *.psafe3 file). Run 1: the app did not launch; no screenshot, no safe created. Run 2: no screenshot, and no completed safe creation (stopped at the save dialog before setting a password). Runs 3, 4 and 4b: a throwaway safe was created and unlocked inside the job. Runs 3 and 4: no screenshot. Run 4b: the only screenshot, which shows the Options dialog and no password field. The workflow source printed in each job log includes the password-masking command; no runtime masked-password marker appears in the logs, and only runs 3, 4 and 4b logged that the secure password-entry phase passed. The runner's real ~/Library/Preferences also contained org.pwsafe.pwsafe.plist in runs 2, 3, 4 and 4b, so a fresh HOME did not isolate that domain.
 <!-- SECTION:NOTES:END -->
