@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@dennis-ritchie'
 created_date: '2027-01-01 03:38'
-updated_date: '2027-01-01 04:14'
+updated_date: '2027-01-01 04:20'
 labels:
   - quality
 dependencies: []
@@ -45,4 +45,8 @@ AC 9 (standard merge AC) replaced by ACs 9-10 (pre-run review; branch deleted, n
 Spike workflow pushed at 68793393a (reviewed by Fred d94323d5c, which stands for this SHA; Grace read bc0d10447); run https://github.com/rjbarbour/pwsafe/actions/runs/53084599203: failure
 
 Launch fix 1f93573d2 (dmg EULA: UDTO convert; Grace read the delta, Fred: no re-review needed, launch-step only); run https://github.com/rjbarbour/pwsafe/actions/runs/53086625623: failure
+
+Run 3 at c5166d389 (save panel by structure; Grace read the delta): https://github.com/rjbarbour/pwsafe/actions/runs/53087347425: failure
+
+Input to AC 4 (the evidence workflow), from runs 2–3: the app writes ~/Library/Preferences/org.pwsafe.pwsafe.plist (domain org.pwsafe.pwsafe) regardless of HOME. The evidence run must `defaults delete org.pwsafe.pwsafe` at start and in always(), assert both UseLocalPassphrasePolicy and PassphraseWordCount in pwsafe.cfg under the fresh HOME, and assert by key name only (defaults read, no values logged) that neither key is in the plist; if they are, it goes back to Barbara as an Option A design issue.
 <!-- SECTION:NOTES:END -->
