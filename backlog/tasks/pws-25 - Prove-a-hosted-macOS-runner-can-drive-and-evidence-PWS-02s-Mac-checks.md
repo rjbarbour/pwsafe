@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@dennis-ritchie'
 created_date: '2027-01-01 03:38'
-updated_date: '2027-01-01 03:41'
+updated_date: '2027-01-01 03:40'
 labels:
   - quality
 dependencies: []
@@ -29,5 +29,12 @@ A time-boxed spike, at most one day of work. Its output is a yes or no with a ru
 - [ ] #6 Given the Preferences page list, when a screenshot is taken, then it shows the page icon (AC 6 evidence)
 - [ ] #7 Given any run, when its logs and artefacts are inspected, then they contain no generated passphrase or clipboard contents, the password field is masked in every screenshot, each run uses a fresh HOME or an empty preferences domain, the throwaway safe is created inside the job, and no `*.psafe3` is committed
 - [ ] #8 Given the spike ends, when the task notes are read, then they record a yes or no for each of ACs 1 to 6 with the run URL, and, if GUI driving failed, state that PWS-02 AC 8's macOS cases fall back to a unit test plus screenshots, with the gap as residual risk
-- [ ] #9 Given the pull request for this task, when it is merged, then Fred Brooks and Dennis Ritchie have each recorded a code review, and every automated-check finding on it (CI, CodeQL, the fork quality gate or any other check) has been addressed by disabling or tuning the rule, suppressing it in code within this task's limits, mitigating or fixing it, or recording the residual risk in `backlog/docs/raid-log.md`, and the pull request or task notes say which for each finding
+- [ ] #9 Given the spike workflow file on `codex/PWS-25-macos-evidence-spike`, when it is about to make its first run that types into the app, then Fred Brooks has reviewed the file for secrets hygiene (no passphrase or clipboard contents logged or uploaded, password field masked, a fresh HOME, a throwaway safe created in the job) and Grace Hopper has read it, and the task notes record both
+- [ ] #10 Given AC 8's yes or no is recorded in the task notes, when the spike ends, then the `codex/PWS-25-macos-evidence-spike` branch is deleted and nothing from it is merged; if the answer is yes, the real evidence workflow is tracked as a separate new task carrying the standard merge AC
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+AC 9 (standard merge AC) replaced by ACs 9-10 (pre-run review; branch deleted, nothing merged) per Fred Brooks, 1 Jan 2027, because the spike never merges.
+<!-- SECTION:NOTES:END -->
