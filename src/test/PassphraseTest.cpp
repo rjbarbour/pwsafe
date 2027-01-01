@@ -13,6 +13,8 @@
 #include "core/Passphrase.h"
 #include "gtest/gtest.h"
 #include <string>
+#include <vector>
+#include "core/PWSrand.h"
 
 static unsigned int g_seq[8];
 static size_t g_n, g_i;
@@ -129,4 +131,61 @@ TEST(PassphraseTest, word_below_A_and_no_words)
   g_seq[0] = 0; g_n = 1; g_i = 0;
   EXPECT_EQ(std::wstring(L"t-shirt"), std::wstring(MakePassphrase(words, 1, 1, FixedDraw).c_str()));
   EXPECT_DOUBLE_EQ(PassphraseEntropyBits(4, 0), 0.0);
+}
+
+// AC 10: MakePassphrase with the bundled EFF list and PWSrand::RangeRand,
+// as the Generate button does. MakePassphrase joins the words with a single
+// hyphen, and some EFF words contain a hyphen themselves, so the phrase is
+// checked by matching EFF words rather than by splitting on hyphens.
+static unsigned int RangeRandDraw(size_t n)
+{
+  return PWSrand::GetInstance()->RangeRand(n);
+}
+
+// True when phrase[pos, end) is one of the words.
+static bool IsListWord(const std::wstring &phrase, size_t pos, size_t end,
+                       const char * const *words, size_t nWords)
+{
+  for (size_t i = 0; i < nWords; ++i) {
+    size_t j = 0;
+    while (words[i][j] != '\0' && pos + j < end &&
+           phrase[pos + j] == static_cast<wchar_t>(static_cast<unsigned char>(words[i][j])))
+      ++j;
+    if (words[i][j] == '\0' && pos + j == end)
+      return true;
+  }
+  return false;
+}
+
+// True when the phrase is exactly count list words joined by single hyphens.
+// ways[k][pos] is true when phrase[pos..] can be read as exactly k words.
+static bool IsJoinedListWords(const StringX &phrase, size_t count,
+                              const char * const *words, size_t nWords)
+{
+  const std::wstring s(phrase.c_str());
+  if (s.empty() || count == 0)
+    return false;
+  std::vector<std::vector<char> > ways(count + 1, std::vector<char>(s.size() + 1, 0));
+  ways[0][s.size()] = 1;
+  for (size_t k = 1; k <= count; ++k) {
+    for (size_t pos = 0; pos < s.size(); ++pos) {
+      for (size_t end = pos + 1; end <= s.size() && !ways[k][pos]; ++end) {
+        if (!IsListWord(s, pos, end, words, nWords))
+          continue;
+        if (end == s.size())
+          ways[k][pos] = ways[k - 1][end];
+        else if (s[end] == L'-' && end + 1 < s.size())
+          ways[k][pos] = ways[k - 1][end + 1];
+      }
+    }
+  }
+  return ways[count][0] != 0;
+}
+
+TEST(PassphraseTest, generate_with_eff_and_rangerand)
+{
+  const StringX phrase = MakePassphrase(EffLongWords(), EffLongWordCount(), 6, RangeRandDraw);
+  // Booleans only: the phrase is never printed, even on failure.
+  const bool sixWords = IsJoinedListWords(phrase, 6, EffLongWords(), EffLongWordCount());
+  ASSERT_TRUE(sixWords);
 }
