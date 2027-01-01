@@ -14,13 +14,22 @@
 #                                           false positives on wxWidgets event handlers, which must be
 #                                           non-static members to be bound by event tables or Bind()
 #                                           (seen on src/ui/wxWidgets/AboutDlg.cpp)
+#   modernize-use-std-numbers               PWS-26: suggests <numbers> constants, which need C++20;
+#                                           the upstream Visual Studio projects and the Makefiles
+#                                           build as C++14/C++17, so the fix would break those builds
+#
+# Scoped by clang_tidy_gate.py, not here (PWS-26):
+#   files under src/test/ run without readability-magic-numbers and
+#   readability-function-cognitive-complexity (TEST_DISABLED); both still apply to all other
+#   added files. src/core/EffLongWordlist.cpp (word-list data) is excluded from clang-tidy (EXCLUDED).
 Checks: >
   -*,
   readability-*,
   modernize-*,
   -modernize-use-trailing-return-type,
   -readability-identifier-length,
-  -readability-convert-member-functions-to-static
+  -readability-convert-member-functions-to-static,
+  -modernize-use-std-numbers
 WarningsAsErrors: '*'
 # Only the added files themselves are reported; clang_tidy_gate.py widens this to the added headers.
 HeaderFilterRegex: ''

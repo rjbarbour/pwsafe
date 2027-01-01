@@ -41,6 +41,24 @@ never in an upstream file. A `readability-` or `modernize-` finding is never sup
 inline comment; an inline suppression comment (clang-tidy's or cppcheck's) is a last resort for a
 single genuine false positive, because it would travel into an upstream pull request.
 
+Path-scoped clang-tidy exceptions live in `clang_tidy_gate.py` (PWS-26), because one config file
+cannot vary its checks by path:
+
+- `EXCLUDED`: files clang-tidy never analyses, today only `src/core/EffLongWordlist.cpp` (word-list
+  data; `PassphraseTest` checks its word count and first and last words, and the list's provenance
+  was checked in PWS-02's review).
+- `TEST_DISABLED`: added files under `src/test/` run without `readability-magic-numbers` and
+  `readability-function-cognitive-complexity`. Literal inputs keep tests readable against the
+  acceptance criteria, and splitting a test into helpers risks a fatal assertion that only returns
+  from the helper. Both rules still apply to every other added file.
+
+### After a gate change merges
+
+A pull request's checks run the workflow and config from its merge with master at the time of the
+run, so merging a gate change does not re-check open pull requests (RAID R-21). After a change to
+this directory or `fork-quality.yml` merges, re-run the gate on every open pull request (push to it,
+or close and reopen it), check that the changed job ran, and record each run in the task's notes.
+
 ### Changing the edge list
 
 `layering-edges.txt` lists exactly the 39 edges of `backlog/decisions/decision-01`. Any change to it
