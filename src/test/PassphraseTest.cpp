@@ -13,7 +13,6 @@
 #include "core/Passphrase.h"
 #include "gtest/gtest.h"
 #include <string>
-#include <vector>
 #include "core/PWSrand.h"
 
 static unsigned int g_seq[8];
@@ -137,49 +136,45 @@ TEST(PassphraseTest, word_below_A_and_no_words)
 // as the Generate button does. MakePassphrase joins the words with a single
 // hyphen, and some EFF words contain a hyphen themselves, so the phrase is
 // checked by matching EFF words rather than by splitting on hyphens.
+// No EFF word is the start of another, so at most one word can match at
+// any position, and the words can be read off from left to right.
 static unsigned int RangeRandDraw(size_t n)
 {
   return PWSrand::GetInstance()->RangeRand(n);
 }
 
-// True when phrase[pos, end) is one of the words.
-static bool IsListWord(const std::wstring &phrase, size_t pos, size_t end,
-                       const char * const *words, size_t nWords)
+// Length of the list word at the start of phrase[pos..], which must end at
+// the end of the phrase or just before a hyphen. Zero if there is none.
+static size_t ListWordLengthAt(const std::wstring &phrase, size_t pos,
+                              const char * const *words, size_t nWords)
 {
   for (size_t i = 0; i < nWords; ++i) {
-    size_t j = 0;
-    while (words[i][j] != '\0' && pos + j < end &&
-           phrase[pos + j] == static_cast<wchar_t>(static_cast<unsigned char>(words[i][j])))
-      ++j;
-    if (words[i][j] == '\0' && pos + j == end)
-      return true;
+    const std::wstring word(words[i], words[i] + strlen(words[i]));
+    const size_t end = pos + word.size();
+    if (phrase.compare(pos, word.size(), word) == 0 &&
+        (end == phrase.size() || phrase[end] == L'-')) {
+      return word.size();
+    }
   }
-  return false;
+  return 0;
 }
 
 // True when the phrase is exactly count list words joined by single hyphens.
-// ways[k][pos] is true when phrase[pos..] can be read as exactly k words.
 static bool IsJoinedListWords(const StringX &phrase, size_t count,
                               const char * const *words, size_t nWords)
 {
-  const std::wstring s(phrase.c_str());
-  if (s.empty() || count == 0)
-    return false;
-  std::vector<std::vector<char> > ways(count + 1, std::vector<char>(s.size() + 1, 0));
-  ways[0][s.size()] = 1;
-  for (size_t k = 1; k <= count; ++k) {
-    for (size_t pos = 0; pos < s.size(); ++pos) {
-      for (size_t end = pos + 1; end <= s.size() && !ways[k][pos]; ++end) {
-        if (!IsListWord(s, pos, end, words, nWords))
-          continue;
-        if (end == s.size())
-          ways[k][pos] = ways[k - 1][end];
-        else if (s[end] == L'-' && end + 1 < s.size())
-          ways[k][pos] = ways[k - 1][end + 1];
-      }
+  const std::wstring s(phrase.begin(), phrase.end());
+  size_t found = 0;
+  size_t pos = 0;
+  while (pos < s.size()) {
+    const size_t len = ListWordLengthAt(s, pos, words, nWords);
+    if (len == 0) {
+      return false;
     }
+    ++found;
+    pos += len + 1; // the word and the hyphen after it
   }
-  return ways[count][0] != 0;
+  return !s.empty() && found == count;
 }
 
 TEST(PassphraseTest, generate_with_eff_and_rangerand)

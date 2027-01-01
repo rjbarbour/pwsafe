@@ -79,20 +79,20 @@ TEST(PWSprefsTest, existing_enum_positions_unchanged)
 #include "core/pugixml/pugixml.hpp"
 #include "os/env.h"
 
+#include <array>
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
-#include <limits.h>
-#include <filesystem>
 #include <string>
 #include <vector>
 
+#include <dirent.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
-
-extern char **environ;
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
+extern char **environ;
 #endif
 
 namespace {
@@ -100,39 +100,47 @@ namespace {
 const char * const kChildEnv = "PWSAFE_TEST_AC9_CHILD";
 const char * const kSaveFilter = "--gtest_filter=PWSprefsChild.save";
 const char * const kReloadFilter = "--gtest_filter=PWSprefsChild.reload";
+const int kExecFailed = 127;
 
 // Non-default values, so that saving writes both keys.
 const bool kSavedUseLocal = true;
 const unsigned int kSavedWordCount = 9;
 
-#ifdef __APPLE__
 stringT WithSlash(stringT dir)
 {
-  if (dir.empty() || dir[dir.size() - 1] != L'/')
+  if (dir.empty() || dir[dir.size() - 1] != L'/') {
     dir += L'/';
+  }
   return dir;
 }
-#endif
+
+bool StartsWith(const std::string &s, const char *prefix)
+{
+  return strncmp(s.c_str(), prefix, strlen(prefix)) == 0;
+}
 
 // True when the config directory and file are the ones the platform's path
 // code chooses under HOME, checked before anything is written.
 bool ConfigPathIsUnderHome()
 {
-  const stringT home = pws_os::getenv("HOME", true);
-  if (home.empty() || !pws_os::getenv("PWS_PREFSDIR", true).empty())
+  const stringT home = WithSlash(pws_os::getenv("HOME", false));
+  if (home.size() <= 1 || !pws_os::getenv("PWS_PREFSDIR", false).empty()) {
     return false;
-  if (PWSprefs::UserSetCfgFile())
+  }
+  if (PWSprefs::UserSetCfgFile()) {
     return false;
+  }
 
-  const stringT dir = PWSdirs::GetConfigDir();
   // The directory must be inside HOME, not the executable directory fallback.
-  if (dir.size() <= home.size() || dir.compare(0, home.size(), home) != 0 ||
-      dir[home.size()] != '/')
+  const stringT dir = PWSdirs::GetConfigDir();
+  if (dir.size() <= home.size() || dir.compare(0, home.size(), home) != 0) {
     return false;
+  }
 #ifdef __APPLE__
   // macOS: $HOME/.pwsafe/ (src/os/mac/dir.cpp)
-  if (dir != WithSlash(home) + L".pwsafe/")
+  if (dir != home + L".pwsafe/") {
     return false;
+  }
 #endif
 
   PWSprefs::GetInstance();
@@ -144,19 +152,39 @@ bool ConfigPathIsUnderHome()
 std::string ThisExecutable()
 {
 #ifdef __APPLE__
-  char buf[PATH_MAX];
-  uint32_t size = sizeof(buf);
-  if (_NSGetExecutablePath(buf, &size) != 0)
-    return std::string();
-  char *resolved = realpath(buf, nullptr);
+  std::array<char, 4096> buf{};
+  uint32_t size = buf.size();
+  if (_NSGetExecutablePath(buf.data(), &size) != 0) {
+    return {};
+  }
+  char *resolved = realpath(buf.data(), nullptr);
 #else
   char *resolved = realpath("/proc/self/exe", nullptr);
 #endif
-  if (resolved == nullptr)
-    return std::string();
+  if (resolved == nullptr) {
+    return {};
+  }
   std::string path(resolved);
   free(resolved);
   return path;
+}
+
+// The environment for a child: this process's, with HOME replaced by home,
+// PWS_PREFSDIR and XDG_CONFIG_HOME removed, and the child flag set.
+std::vector<std::string> ChildEnvironment(const std::string &home, const char *stage)
+{
+  std::vector<std::string> env;
+  for (char **e = environ; *e != nullptr; ++e) {
+    const std::string entry(*e);
+    if (StartsWith(entry, "HOME=") || StartsWith(entry, "PWS_PREFSDIR=") ||
+        StartsWith(entry, "XDG_CONFIG_HOME=") || StartsWith(entry, kChildEnv)) {
+      continue;
+    }
+    env.emplace_back(entry);
+  }
+  env.emplace_back("HOME=" + home);
+  env.emplace_back(std::string(kChildEnv) + "=" + stage);
+  return env;
 }
 
 // Starts this coretest again with HOME=home and the child flag set, runs
@@ -164,63 +192,152 @@ std::string ThisExecutable()
 bool RunChild(const std::string &exe, const std::string &home, const char *stage,
               const char *filter)
 {
-  std::vector<std::string> env;
-  for (char **e = environ; *e != nullptr; ++e) {
-    if (strncmp(*e, "HOME=", 5) == 0 || strncmp(*e, "PWS_PREFSDIR=", 13) == 0 ||
-        strncmp(*e, "XDG_CONFIG_HOME=", 16) == 0 ||
-        strncmp(*e, kChildEnv, strlen(kChildEnv)) == 0)
-      continue;
-    env.push_back(*e);
-  }
-  env.push_back("HOME=" + home);
-  env.push_back(std::string(kChildEnv) + "=" + stage);
-
+  std::vector<std::string> env = ChildEnvironment(home, stage);
   std::vector<char *> envp;
-  for (size_t i = 0; i < env.size(); ++i)
-    envp.push_back(const_cast<char *>(env[i].c_str()));
-  envp.push_back(nullptr);
+  for (std::string &entry : env) {
+    envp.emplace_back(entry.data());
+  }
+  envp.emplace_back(nullptr);
 
-  char *argv[] = {const_cast<char *>(exe.c_str()), const_cast<char *>(filter), nullptr};
+  std::array<char *, 3> argv = {const_cast<char *>(exe.c_str()),
+                                const_cast<char *>(filter), nullptr};
 
   const pid_t pid = fork();
-  if (pid < 0)
+  if (pid < 0) {
     return false;
+  }
   if (pid == 0) {
-    execve(exe.c_str(), argv, &envp[0]);
-    _exit(127);
+    execve(exe.c_str(), argv.data(), envp.data());
+    _exit(kExecFailed);
   }
   int status = 0;
   while (waitpid(pid, &status, 0) < 0) {
-    if (errno != EINTR)
+    if (errno != EINTR) {
       return false;
+    }
   }
   return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
-// Finds the single pwsafe.cfg below dir, or returns an empty string.
-std::string FindConfig(const std::filesystem::path &dir)
+// Collects every pwsafe.cfg below dir. Symbolic links are not followed.
+void FindConfigs(const std::string &dir, std::vector<std::string> &found)
 {
-  std::string found;
-  for (std::filesystem::recursive_directory_iterator it(dir), end; it != end; ++it) {
-    if (it->is_regular_file() && it->path().filename() == "pwsafe.cfg") {
-      if (!found.empty())
-        return std::string();
-      found = it->path().string();
+  DIR *d = opendir(dir.c_str());
+  if (d == nullptr) {
+    return;
+  }
+  for (const dirent *ent = readdir(d); ent != nullptr; ent = readdir(d)) {
+    const std::string name(ent->d_name);
+    if (name == "." || name == "..") {
+      continue;
+    }
+    const std::string path = dir + "/" + name;
+    struct stat st {};
+    if (lstat(path.c_str(), &st) != 0) {
+      continue;
+    }
+    if (S_ISDIR(st.st_mode)) {
+      FindConfigs(path, found);
+    } else if (S_ISREG(st.st_mode) && name == "pwsafe.cfg") {
+      found.emplace_back(path);
     }
   }
-  return found;
+  closedir(d);
+}
+
+// The single pwsafe.cfg below dir, or an empty string.
+std::string FindConfig(const std::string &dir)
+{
+  std::vector<std::string> found;
+  FindConfigs(dir, found);
+  return found.size() == 1 ? found[0] : std::string();
+}
+
+void RemoveTree(const std::string &path)
+{
+  struct stat st {};
+  if (lstat(path.c_str(), &st) != 0) {
+    return;
+  }
+  if (!S_ISDIR(st.st_mode)) {
+    unlink(path.c_str());
+    return;
+  }
+  DIR *d = opendir(path.c_str());
+  if (d != nullptr) {
+    for (const dirent *ent = readdir(d); ent != nullptr; ent = readdir(d)) {
+      const std::string name(ent->d_name);
+      if (name != "." && name != "..") {
+        RemoveTree(path + "/" + name);
+      }
+    }
+    closedir(d);
+  }
+  rmdir(path.c_str());
+}
+
+bool Exists(const std::string &path)
+{
+  struct stat st {};
+  return lstat(path.c_str(), &st) == 0;
+}
+
+// A new empty temporary directory, or an empty string.
+std::string MakeTempDir()
+{
+  const char *base = getenv("TMPDIR");
+  std::string pattern = (base != nullptr && base[0] != '\0') ? base : "/tmp";
+  if (pattern[pattern.size() - 1] != '/') {
+    pattern += '/';
+  }
+  pattern += "pwsafe-ac9-XXXXXX";
+  std::vector<char> buf(pattern.begin(), pattern.end());
+  buf.emplace_back('\0');
+  return mkdtemp(buf.data()) != nullptr ? std::string(buf.data()) : std::string();
+}
+
+// True when dir is not the real HOME, so a child can never use the real one.
+bool IsDifferentFromRealHome(const std::string &dir)
+{
+  const char *realHome = getenv("HOME");
+  if (realHome == nullptr || realHome[0] == '\0' || dir == realHome) {
+    return false;
+  }
+  char *realResolved = realpath(realHome, nullptr);
+  char *dirResolved = realpath(dir.c_str(), nullptr);
+  const bool different = realResolved != nullptr && dirResolved != nullptr &&
+                         strcmp(realResolved, dirResolved) != 0;
+  free(realResolved);
+  free(dirResolved);
+  return different;
 }
 
 // True when an element named key is directly under a Preferences element.
 bool HasPreferenceKey(const pugi::xml_node &node, const wchar_t *key)
 {
-  for (pugi::xml_node child = node.first_child(); child; child = child.next_sibling()) {
-    if (wcscmp(child.name(), L"Preferences") == 0 && child.child(key))
+  for (pugi::xml_node child = node.first_child(); child != nullptr;
+       child = child.next_sibling()) {
+    if (wcscmp(child.name(), L"Preferences") == 0 && child.child(key) != nullptr) {
       return true;
-    if (HasPreferenceKey(child, key))
+    }
+    if (HasPreferenceKey(child, key)) {
       return true;
+    }
   }
   return false;
+}
+
+// True when the single pwsafe.cfg below temp exists, parses, and has both
+// key names under Preferences.
+bool SavedConfigHasBothKeys(const std::string &temp)
+{
+  const std::string cfg = FindConfig(temp);
+  pugi::xml_document doc;
+  if (cfg.empty() || !doc.load_file(cfg.c_str())) {
+    return false;
+  }
+  return HasPreferenceKey(doc, L"UseLocalPassphrasePolicy") &&
+         HasPreferenceKey(doc, L"PassphraseWordCount");
 }
 
 } // namespace
@@ -228,8 +345,9 @@ bool HasPreferenceKey(const pugi::xml_node &node, const wchar_t *key)
 TEST(PWSprefsChild, save)
 {
   const char *stage = getenv(kChildEnv);
-  if (stage == nullptr || strcmp(stage, "save") != 0)
+  if (stage == nullptr || strcmp(stage, "save") != 0) {
     GTEST_SKIP() << "only runs as the child of passphrase_prefs_saved_under_home";
+  }
 
   ASSERT_TRUE(ConfigPathIsUnderHome());
 
@@ -242,8 +360,9 @@ TEST(PWSprefsChild, save)
 TEST(PWSprefsChild, reload)
 {
   const char *stage = getenv(kChildEnv);
-  if (stage == nullptr || strcmp(stage, "reload") != 0)
+  if (stage == nullptr || strcmp(stage, "reload") != 0) {
     GTEST_SKIP() << "only runs as the child of passphrase_prefs_saved_under_home";
+  }
 
   ASSERT_TRUE(ConfigPathIsUnderHome());
 
@@ -257,59 +376,42 @@ TEST(PWSprefsChild, reload)
   EXPECT_TRUE(wordCountReloaded);
 }
 
+// Runs both children in temp and checks the cfg file they leave behind.
+bool SaveAndReloadInTempHome(const std::string &temp)
+{
+  const std::string exe = ThisExecutable();
+  if (exe.empty()) {
+    return false;
+  }
+  // A leftover file must not be able to make the test pass.
+  if (Exists(temp + "/.pwsafe/pwsafe.cfg") || !FindConfig(temp).empty()) {
+    return false;
+  }
+  if (!RunChild(exe, temp, "save", kSaveFilter)) {
+    return false;
+  }
+  if (!RunChild(exe, temp, "reload", kReloadFilter)) {
+    return false;
+  }
+  return SavedConfigHasBothKeys(temp);
+}
+
 TEST(PWSprefsTest, passphrase_prefs_saved_under_home)
 {
-  if (getenv(kChildEnv) != nullptr)
+  if (getenv(kChildEnv) != nullptr) {
     GTEST_SKIP() << "not run inside a child process";
-
-  namespace fs = std::filesystem;
-  const char *realHome = getenv("HOME");
-  ASSERT_TRUE(realHome != nullptr && realHome[0] != '\0');
-
-  std::string pattern = (fs::temp_directory_path() / "pwsafe-ac9-XXXXXX").string();
-  std::vector<char> buf(pattern.begin(), pattern.end());
-  buf.push_back('\0');
-  ASSERT_TRUE(mkdtemp(&buf[0]) != nullptr);
-  const std::string temp(&buf[0]);
-
-  // Never let a child use the real HOME, and never touch the real prefs.
-  char *realResolved = realpath(realHome, nullptr);
-  char *tempResolved = realpath(temp.c_str(), nullptr);
-  const bool separate = realResolved != nullptr && tempResolved != nullptr &&
-                        strcmp(realResolved, tempResolved) != 0 && temp != realHome;
-  free(realResolved);
-  free(tempResolved);
-  ASSERT_TRUE(separate);
-
-  const std::string exe = ThisExecutable();
-  ASSERT_FALSE(exe.empty());
-
-  // A leftover file must not be able to make the test pass.
-  const bool macCfgAbsent = !fs::exists(fs::path(temp) / ".pwsafe" / "pwsafe.cfg");
-  const bool noCfgYet = FindConfig(temp).empty();
-  EXPECT_TRUE(macCfgAbsent);
-  EXPECT_TRUE(noCfgYet);
-
-  const bool saved = RunChild(exe, temp, "save", kSaveFilter);
-  EXPECT_TRUE(saved);
-
-  const bool reloaded = saved && RunChild(exe, temp, "reload", kReloadFilter);
-  EXPECT_TRUE(reloaded);
-
-  const std::string cfg = FindConfig(temp);
-  const bool cfgExists = !cfg.empty();
-  EXPECT_TRUE(cfgExists);
-  if (cfgExists) {
-    pugi::xml_document doc;
-    const bool loaded = doc.load_file(cfg.c_str());
-    EXPECT_TRUE(loaded);
-    const bool hasUseLocal = HasPreferenceKey(doc, L"UseLocalPassphrasePolicy");
-    const bool hasWordCount = HasPreferenceKey(doc, L"PassphraseWordCount");
-    EXPECT_TRUE(hasUseLocal);
-    EXPECT_TRUE(hasWordCount);
   }
 
-  fs::remove_all(temp);
+  const std::string temp = MakeTempDir();
+  ASSERT_FALSE(temp.empty());
+
+  // Never let a child use the real HOME, and never touch the real prefs.
+  const bool separate = IsDifferentFromRealHome(temp);
+  const bool passed = separate && SaveAndReloadInTempHome(temp);
+  EXPECT_TRUE(separate);
+  EXPECT_TRUE(passed);
+
+  RemoveTree(temp);
 }
 
 #else // Windows
