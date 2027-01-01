@@ -1,9 +1,11 @@
 ---
 id: PWS-25
 title: Prove a hosted macOS runner can drive and evidence PWS-02's Mac checks
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@dennis-ritchie'
 created_date: '2027-01-01 03:38'
+updated_date: '2027-01-01 03:41'
 labels:
   - quality
 dependencies: []
