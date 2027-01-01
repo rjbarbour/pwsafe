@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@dennis-ritchie'
 created_date: '2027-01-01 03:38'
-updated_date: '2027-01-01 04:08'
+updated_date: '2027-01-01 04:14'
 labels:
   - quality
 dependencies: []
@@ -43,4 +43,6 @@ AC 9 (standard merge AC) replaced by ACs 9-10 (pre-run review; branch deleted, n
 2027-01-01 03:49 GMT, Grace Hopper (platform read, AC 9): read fork-macos-evidence-spike.yml at f4b4f0fa0 and the delta to 68793393a. Pass, no blockers. Fork-only guard; push trigger on the spike branch only; permissions contents: read and actions: read (needed for the cross-run artefact download); 20-minute job cap with per-step timeouts; the three actions are SHA-pinned to the fork-quality.yml pins; no upstream workflow touched; no secret beyond github.token. The throwaway master password is masked before use, typed only into a secure field, never logged or put on a command line, and unset at cleanup; the logged field value is restricted to [0-9abc]; evidence retention is 7 days. Changes taken at 68793393a (diff checked: those two only): runs-on macos-15 (macos-latest arm64 jobs were not acquired by a hosted runner twice on 2027-01-01, while macos-15 ran, and it matches PR #2's dmg build image); and, with Fred Brooks's review, the safe is deleted and the *.psafe3 check runs before Upload evidence, which now runs only if that check passes. Known gap accepted by Dennis Ritchie: the TextEdit fallback screenshot cannot run, because it is gated on the System Events step succeeding, which cannot happen without the dmg; it does not affect the yes/no. Run before PR #2's dmg artefact expires (2027-01-06 18:26 UTC). After the push, Grace cancels the upstream push-workflow runs on the spike SHA so only the spike job takes a macOS slot.
 
 Spike workflow pushed at 68793393a (reviewed by Fred d94323d5c, which stands for this SHA; Grace read bc0d10447); run https://github.com/rjbarbour/pwsafe/actions/runs/53084599203: failure
+
+Launch fix 1f93573d2 (dmg EULA: UDTO convert; Grace read the delta, Fred: no re-review needed, launch-step only); run https://github.com/rjbarbour/pwsafe/actions/runs/53086625623: failure
 <!-- SECTION:NOTES:END -->
