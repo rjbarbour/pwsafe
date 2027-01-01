@@ -37,4 +37,6 @@ A time-boxed spike, at most one day of work. Its output is a yes or no with a ru
 
 <!-- SECTION:NOTES:BEGIN -->
 AC 9 (standard merge AC) replaced by ACs 9-10 (pre-run review; branch deleted, nothing merged) per Fred Brooks, 1 Jan 2027, because the spike never merges.
+
+2027-01-01 03:50 GMT (Fred Brooks), AC 9 secrets-hygiene review of the spike workflow at local commit f4b4f0fa0: passed. Checked that the throwaway master password is generated in-job under set +x and masked at once, reaches the script only through the SPIKE_MASTER environment variable (never argv or the log), and is typed only into fields confirmed as AXSecureTextField; that no Generate press means no passphrase exists; that the clipboard check logs hashes only; that the upload is an explicit list of two PNGs and the log, kept 7 days; that the safe lives outside the evidence folder and is deleted in an always() step; that actions are pinned by commit SHA; that permissions are contents read and actions read; and that the job is guarded to rjbarbour/pwsafe and triggers only on pushes to its own branch. Non-blocking suggestion: move the *.psafe3 check before the upload step. Grace Hopper's read is still to be recorded.
 <!-- SECTION:NOTES:END -->
