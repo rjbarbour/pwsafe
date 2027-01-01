@@ -173,7 +173,7 @@ The following covers behaviour with no automated macOS coverage today. Likelihoo
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Behaviour differences in GUI wiring: the Mac GUI differs from the Linux build used by the AT-SPI harness | Medium | High | Keep decision logic in measured code (§6); Robert's manual Mac run; Mac UI automation spike, then Mac UI tests nightly when master changes and before any upstream submission (§8) |
-| macOS-only code in `src/os/mac`: compiled and executed on Mac CI, but its coverage is unknown | Medium | Medium | Merge line and branch coverage from an existing Mac job into the Linux report; keep decision logic out of `src/os/mac`; hand review by both code reviewers |
+| macOS-only code in `src/os/mac`: compiled and executed on Mac CI, but its coverage is unknown | Medium | Medium | Merge line and branch coverage from a fork-only Mac coverage workflow into the Linux report; keep decision logic out of `src/os/mac`; hand review by both code reviewers |
 | Toolkit event differences, such as the wx 3.2 generic SpinCtrl seen in PWS-02 | High | Medium | Robert's manual Mac run checks native spin-control events, including a typed value without arrows; include these events in the Mac UI spike and check for flaky results |
 | Config location: `pwsafe.cfg` may be written somewhere other than expected on macOS | Medium | Medium | Robert's Mac run names the file it checked; include the config location in the Mac UI spike |
 | Clipboard: clipboard clearing on minimise is platform-native and not checked automatically on macOS | Medium | High | Robert's Mac run checks clipboard clearing on minimise; include it in the Mac UI spike |
@@ -187,7 +187,7 @@ The macOS queue allows five concurrent jobs. Pushes that change only the board t
 
 The earlier version offered (a) a separate fork-only macOS coverage job, using Apple clang / llvm-cov and running only when a pull request changed `src/os/mac`, or (b) leaving the code not measured, with hand review by both code reviewers (Fred Brooks and Dennis Ritchie) and Robert's Mac run. Edsger Dijkstra recommended (b), because the layering rule keeps decision logic out of `src/os/mac` and a separate job would add a second toolchain for rare use.
 
-On 1 January 2027 Robert Barbour approved a cheaper form of **(a)**, which supersedes that choice and the earlier recommendation. Turn on coverage in an existing Mac job and merge its gcovr JSON with the Linux report using `gcovr -a`, so `src/os/mac` and the Mac build of the core are measured. gcovr can read clang/llvm gcov output on macOS. The estimated added cost is 1–3 minutes per run. This does not add a separate Mac job.
+On 1 January 2027 Robert Barbour approved a cheaper form of **(a)**, which supersedes that choice and the earlier recommendation. Add a fork-only Mac coverage workflow, guarded by `github.repository == 'rjbarbour/pwsafe'` like `fork-quality.yml`, that builds a Debug coretest with coverage on a Mac runner. Merge its gcovr JSON with the Linux report using `gcovr -a`, so `src/os/mac` and the Mac build of the core are measured. gcovr can read clang/llvm gcov output on macOS. Upstream's macOS workflows stay untouched, which fits PWS-05, and the distributed dmg stays uninstrumented. This takes one extra Mac job per run, more than adding steps to an existing job would, but within the five concurrent Mac jobs once the queue fix is in.
 
 This gives **line and branch coverage but no condition coverage**, because gcovr ignores MC/DC. The condition bar still relies on Barbara Liskov's layering rule (§6, unchanged): new decision logic goes in `src/core` or `src/os` where Linux coretest reaches it, and `src/ui` and `src/os/mac` hold only wiring. `src/os/mac` and `src/ui` remain labelled not measured for the 100% bar, and both code reviewers still review that wiring by hand. If a pull request ever needs real decision logic in `src/os/mac`, that remains a design exception.
 
@@ -215,7 +215,7 @@ Policy → check → blocks or advises → workflow → implementing task.
 | Not-measured labelling | Report lists changed `src/ui` / `src/os/mac` / `src/os/windows` files as not measured with the reason in §5 | Blocks if omitted silently | `fork-quality.yml` / gate script | **PWS-23** |
 | Missing measured file fails | Missing changed measured `.c`/`.cpp` → fail; missing changed measured `.h` → list for review confirmation, or a review failure that blocks the merge if its new or changed lines add a real branch or condition (§5) | Blocks | `fork-quality.yml` / gate script | **PWS-23** |
 | Judgement exemptions | Reviewed fork-only exemption file under `tools/quality/`, modified measured files only; fails on a missing reason, a location outside the measured tree or lines that no longer exist; generates the exemption appendix (§4) | Blocks misuse (no standing UI exclude list) | `tools/quality/` | **PWS-23** |
-| Mac coverage if Robert picks (a) | Approved: coverage in an existing Mac job, merged into the Linux report; line and branch only (§9). Whether this blocks is an open question | Advises pending Robert's answer | Existing Mac workflow + `fork-quality.yml` | **New task: Mac coverage merge** |
+| Mac coverage if Robert picks (a) | Approved: a fork-only Mac coverage workflow, merged into the Linux report; line and branch only (§9). Whether this blocks is an open question | Advises pending Robert's answer | New fork-only Mac coverage workflow + `fork-quality.yml` | **New task: Mac coverage merge** |
 | Mac coverage if Robert picks (b) | Superseded as a choice. Hand review and Robert's Mac run remain, and the 100% bar still labels `src/os/mac` not measured | Advises (review and Mac run recorded in notes) | none (process) | No gate task; recorded under AC 9 / task notes |
 | macOS CI queue | `paths-ignore: backlog/**` and concurrency groups on both macOS workflows; prerequisite for Mac coverage and Mac UI automation | Prerequisite (process) | `macos-latest.yml`, `macos-cmake-latest.yml` | Owner to be decided; related to **PWS-13** and **PWS-17**, neither of which covers macOS today |
 | Conditional Visual Studio build | msbuild of the solution, only on pull requests changing `.vcxproj`, `.sln` or `.filters` | Advises pending Robert's answer on blocking | Conditional pull-request build | **New task: conditional VS solution build** |
@@ -231,7 +231,7 @@ Once Robert Barbour approves this revision, Margaret Hamilton writes these tasks
 
 | Follow-up | Scope |
 |---|---|
-| Mac coverage merge | Enable coverage in an existing Mac job and merge its gcovr JSON into the Linux report |
+| Mac coverage merge | Add a fork-only Mac coverage workflow and merge its gcovr JSON into the Linux report |
 | Coverage-exemption gate and appendix | Validate the fork-only exemption file and generate the appendix; coordinate with PWS-23, which owns the existing exemption gates |
 | Conditional VS solution build | Add the msbuild build for pull requests that change Visual Studio build files |
 | Mac UI spike | Compare XCUITest and accessibility scripting in about one day |
@@ -242,9 +242,9 @@ Once Robert Barbour approves this revision, Margaret Hamilton writes these tasks
 |---|---|
 | Robert originally suggested in-code comments as coverage exceptions. Should any in-code marker ever be allowed, for example in fork-only files? | Default is the fork-only exemption file, at the architect's request |
 | Which task should fix the macOS CI queue? PWS-13 and PWS-17 overlap with the fix but exclude the macOS workflows | The queue fix remains a prerequisite; ownership is undecided |
-| Earlier fork CI decisions left upstream workflows untouched. May the queue fix and Mac coverage change `macos-latest.yml` or `macos-cmake-latest.yml`, or must they be fork-only? | Undecided; this document changes no workflow |
+| Earlier fork CI decisions left upstream workflows untouched. Mac coverage is fork-only and needs no upstream change. Can the macOS queue be fixed without editing `macos-latest.yml` and `macos-cmake-latest.yml`? If not, a decision record superseding PWS-05 goes to Robert | Undecided; this document changes no workflow |
 | Should the board-only filter apply only to pushes, or also to pull requests? A skipped required check can remain pending (noted in PWS-17) | Undecided |
-| Which existing Mac job should collect coverage, and how is the distributed dmg kept free of instrumentation? Both Mac workflows build Release binaries | Undecided; the packaged dmg should remain uninstrumented |
+| Which Mac runner and build path should the fork-only coverage workflow use (CMake Debug or Xcode)? | Undecided; the packaged dmg stays uninstrumented because coverage runs in its own workflow |
 | Does Mac coverage become part of the blocking 100% bar, including for `src/os/mac`? What happens if the Mac coverage report is missing? | Mac data for `src/os/mac` is supplementary; existing §5 rules remain for the measured tree |
 | An exemption that names a line range can point at different code after earlier lines change. Should the gate also check that the exempted code itself is unchanged? | The gate checks that the lines still exist |
 | Which Visual Studio solutions should the conditional build use? The repository has several. Should a failed Visual Studio build block merging? | Undecided |
