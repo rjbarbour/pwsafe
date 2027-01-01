@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@dennis-ritchie'
 created_date: '2027-01-01 03:38'
-updated_date: '2027-01-01 04:33'
+updated_date: '2027-01-01 04:35'
 labels:
   - quality
 dependencies: []
@@ -53,4 +53,24 @@ Input to AC 4 (the evidence workflow), from runs 2–3: the app writes ~/Library
 Run 4 at 4e885bdc9 (listbook navigation; Grace read the delta; EM: last attempt on this path): https://github.com/rjbarbour/pwsafe/actions/runs/53088104445: failure
 
 Run 4b at d99ea6cc3 (window chosen by appearance after Options...; EM terms at 04:29; Grace read; last run): https://github.com/rjbarbour/pwsafe/actions/runs/53088839761: failure
+
+AC 2: No within the time-box. Five runs didn't reach the key-by-key probe. Runs 1, 2, 4 and 4b stopped on harness defects. In run 4b, the before/after window comparison returned nothing, and the fallback chose the main safe window although the screenshot shows Options in front. Run 3 found no 'Password Generation' label in any window's accessibility tree. Run 4b's screenshot shows the page choices as a horizontal icon strip, not a list. Whether the Options page labels are exposed to accessibility stays unestablished, and keyboard navigation of the Options dialog was never observed. This is a no for this harness within the time-box, not evidence that the Options dialog cannot be driven on a hosted runner. (wording agreed by Edsger Dijkstra, QA, and Fred Brooks, EM, 2027-01-01)
+
+AC 8 results: AC 1 yes (https://github.com/rjbarbour/pwsafe/actions/runs/53088839761): Password Safe launched and a screencapture screenshot of it, 02-prefs-navigate-miss.png, was uploaded.
+
+AC 8 results: AC 2 no (https://github.com/rjbarbour/pwsafe/actions/runs/53088839761): the key-by-key 12abc probe was not reached; see the AC 2 result above.
+
+AC 8 results: AC 3 no (https://github.com/rjbarbour/pwsafe/actions/runs/53088839761): not attempted because AC 2 failed.
+
+AC 8 results: AC 4 no (https://github.com/rjbarbour/pwsafe/actions/runs/53088839761): preferences saving and persistence were not asserted because AC 2 failed.
+
+AC 8 results: AC 5 no (https://github.com/rjbarbour/pwsafe/actions/runs/53088839761): passphrase generation, clipboard and strength-meter checks were not attempted because AC 2 failed; the spike's clipboard round-trip check was also skipped.
+
+AC 8 results: AC 6 yes (https://github.com/rjbarbour/pwsafe/actions/runs/53088839761): the uploaded screenshot shows the Options page icons.
+
+Evidence summary: run 1 failed to attach the dmg and did not launch Password Safe (https://github.com/rjbarbour/pwsafe/actions/runs/53084599203). Password Safe launched with a fresh HOME and System Events was accessible in runs 2, 3, 4 and 4b (https://github.com/rjbarbour/pwsafe/actions/runs/53086625623, https://github.com/rjbarbour/pwsafe/actions/runs/53087347425, https://github.com/rjbarbour/pwsafe/actions/runs/53088104445, https://github.com/rjbarbour/pwsafe/actions/runs/53088839761). Creating, saving and unlocking the throwaway safe succeeded in runs 3, 4 and 4b. No run navigated to Password Generation, and no run reached the key-by-key probe.
+
+Outcome: NO. Fred Brooks ruled there will be no fifth approach and no follow-on task. PWS-02 AC 8 takes its written fallback: its macOS cases fall back to a unit test plus screenshots. Residual risk: driving the Options dialog key by key on a hosted macOS runner was not demonstrated (https://github.com/rjbarbour/pwsafe/actions/runs/53088839761).
+
+AC 10: Spike branch codex/PWS-25-macos-evidence-spike deleted at 2027-01-01 04:35 GMT; last head d99ea6cc3; nothing merged.
 <!-- SECTION:NOTES:END -->
