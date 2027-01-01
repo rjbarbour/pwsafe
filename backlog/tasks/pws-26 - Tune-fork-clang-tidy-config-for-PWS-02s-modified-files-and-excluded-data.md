@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@grace-hopper'
 created_date: '2027-01-01 05:25'
-updated_date: '2027-01-01 05:27'
+updated_date: '2027-01-01 05:28'
 labels:
   - quality
 dependencies: []
@@ -37,4 +37,6 @@ PR #2's first run of the fork's full clang-tidy gate (see R-21) reported 70 find
 
 <!-- SECTION:NOTES:BEGIN -->
 2027-01-01 05:27 GMT, Fred Brooks: Definition of Ready confirmed (DoR v1.3): outcome, boundaries and seven testable ACs, including the standard merge AC; no open questions; no dependencies. It's on PWS-02's path to merge, so it goes straight to In Progress for Grace Hopper, who has nothing else in progress. Branch `codex/PWS-26-scope-clang-tidy-exceptions`.
+
+2027-01-01 GMT, Grace Hopper: PR #9 (https://github.com/rjbarbour/pwsafe/pull/9) opened at 81a8535e0. It changes only tools/quality/ (clang_tidy_gate.py, clang-tidy-new-files.yaml, README.md). AC 1, 2 and 3 are implemented. Local check with clang-tidy 18.1.8 on a three-file fixture: the word-list file was not analysed, the src/test file passed and the src/core file failed on readability-magic-numbers. AC 4: PR #2's checks run master's config, so the combined result is available only after PR #9 merges and PR #2 is re-run, unless Fred wants it shown first on a throwaway branch. AC 5 follows merge.
 <!-- SECTION:NOTES:END -->
