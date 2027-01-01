@@ -43,6 +43,8 @@ Triage by Dennis Ritchie, reviewed by Barbara Liskov, against codex/PWS-02-dicew
 Both alerts are in existing upstream code that PR #2 doesn't change. Review found no defect reachable from current callers. No file under src/ changed.
 
 2026-10-12 (Fred Brooks, board sync): moved In Progress → Review. Dennis Ritchie's triage verdicts (alerts #1 and #2) are in the task notes; both alerts remain open on GitHub pending Robert Barbour's agreement to dismiss (AC 3). No src/ change; no PR. Matches the board pattern used for PWS-22 (evidence in, awaiting Robert).
+
+2027-01-01 03:41 GMT (Fred Brooks): both alerts dismissed in GitHub code scanning with the triage verdicts above, using the scoped fork token after Robert confirmed it has security events write. Alert #2: dismissed as false positive. Alert #1: dismissed as won't fix. Open code-scanning alerts on rjbarbour/pwsafe after dismissal: 0.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
