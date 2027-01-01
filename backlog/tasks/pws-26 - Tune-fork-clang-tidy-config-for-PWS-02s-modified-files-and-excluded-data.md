@@ -1,10 +1,11 @@
 ---
 id: PWS-26
 title: Scope fork clang-tidy exceptions for PWS-02 test and data files
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@grace-hopper'
 created_date: '2027-01-01 05:25'
-updated_date: '2027-01-01 05:26'
+updated_date: '2027-01-01 05:27'
 labels:
   - quality
 dependencies: []
@@ -31,3 +32,9 @@ PR #2's first run of the fork's full clang-tidy gate (see R-21) reported 70 find
 - [ ] #6 Given this task's branch, when its diff is inspected, then it changes only files under `tools/quality/`, with no changes under `src/`, no NOLINT comments, and no rule turned off for the whole repo beyond AC 2's single rule.
 - [ ] #7 Given the pull request for this task, when it is merged, then Fred Brooks and Dennis Ritchie have each recorded a code review, and every automated-check finding on it (CI, CodeQL, the fork quality gate or any other check) has been addressed by disabling or tuning the rule, suppressing it in code within this task's limits, mitigating or fixing it, or recording the residual risk in `backlog/docs/raid-log.md`, and the pull request or task notes say which for each finding
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2027-01-01 05:27 GMT, Fred Brooks: Definition of Ready confirmed (DoR v1.3): outcome, boundaries and seven testable ACs, including the standard merge AC; no open questions; no dependencies. It's on PWS-02's path to merge, so it goes straight to In Progress for Grace Hopper, who has nothing else in progress. Branch `codex/PWS-26-scope-clang-tidy-exceptions`.
+<!-- SECTION:NOTES:END -->
