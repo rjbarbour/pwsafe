@@ -33,8 +33,9 @@ import sys
 from gitdiff import CXX, GATED, changed_lines, git, merge_base
 
 # PWS-26: fork-scoped exceptions, each limited to a path (rulings by Fred Brooks, 2027-01-01).
-# Files clang-tidy never analyses. EffLongWordlist.cpp is the EFF long word list as data, checked
-# against the list's hash and its 7,776 words by its own tests, not hand-written logic.
+# Files clang-tidy never analyses. EffLongWordlist.cpp is the EFF long word list as data, not
+# hand-written logic: PassphraseTest checks its word count and first and last words, and the list's
+# provenance was checked in PWS-02's review.
 EXCLUDED = ['src/core/EffLongWordlist.cpp']
 PATHSPEC = GATED + [f':(exclude){p}' for p in EXCLUDED]
 # Added-file rules not applied to test code under src/test/. Literal inputs keep tests readable

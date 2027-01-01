@@ -45,7 +45,8 @@ Path-scoped clang-tidy exceptions live in `clang_tidy_gate.py` (PWS-26), because
 cannot vary its checks by path:
 
 - `EXCLUDED`: files clang-tidy never analyses, today only `src/core/EffLongWordlist.cpp` (word-list
-  data checked by its own tests).
+  data; `PassphraseTest` checks its word count and first and last words, and the list's provenance
+  was checked in PWS-02's review).
 - `TEST_DISABLED`: added files under `src/test/` run without `readability-magic-numbers` and
   `readability-function-cognitive-complexity`. Literal inputs keep tests readable against the
   acceptance criteria, and splitting a test into helpers risks a fatal assertion that only returns
