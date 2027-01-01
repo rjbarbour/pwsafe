@@ -3,10 +3,11 @@ id: PWS-06
 title: >-
   Switch CodeQL to the security-and-quality suite and fail the pull request
   check on security severity only
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@grace-hopper'
 created_date: '2026-10-08 12:50'
-updated_date: '2026-10-12 09:16'
+updated_date: '2027-01-01 01:26'
 labels:
   - quality
 dependencies:
